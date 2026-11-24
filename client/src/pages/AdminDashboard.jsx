@@ -5,7 +5,8 @@ import API from "../api/axios";
 import AssignTaskDialog from "../components/admin/AssignTaskDialog";
 import AttachmentList from "../components/AttachmentList";
 import AddUserDialog from "../components/admin/AddUserDialog";
-
+import {useDispatch} from "react-redux";
+import {logout} from "../app/authSlice";
 import {
   AppBar,
   Toolbar,
@@ -36,6 +37,7 @@ function AdminDashboard() {
 
   const [users, setUsers] = useState([]);
   const [tasks, setTasks] = useState([]);
+  const dispatch = useDispatch();
 
   const [usersLoading, setUsersLoading] = useState(true);
   const [tasksLoading, setTasksLoading] = useState(true);
@@ -257,8 +259,7 @@ function AdminDashboard() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    dispatch(logout());
     navigate("/login");
   };
 

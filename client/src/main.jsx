@@ -6,7 +6,7 @@ import { Provider } from "react-redux";
 
 import App from "./App";
 import theme from "./theme/theme";
-import { store } from "./redux/store";
+import { store } from "./app/store";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

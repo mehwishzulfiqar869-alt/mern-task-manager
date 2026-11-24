@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
+import {logout} from "../app/authSlice"
 
 import {
   fetchTasks,
@@ -8,7 +9,7 @@ import {
   updateTask,
   deleteTask,
   clearActionError,
-} from "../redux/taskSlice";
+} from "../app/taskSlice";
 
 import TaskBoard from "../components/TaskBoard";
 import AttachmentPicker from "../components/AttachmentPicker";
@@ -106,9 +107,8 @@ function Dashboard() {
 
  
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/login");
+    dispatch(logout());
+    navigate("./login");
   };
 
   const handleChange = (event) => {
@@ -173,8 +173,6 @@ function Dashboard() {
       selectedFiles.forEach((file) => {
         payload.append("attachments", file);
       });
-
-      // Redux thunk handles the API request
       await dispatch(addTask(payload)).unwrap();
 
       setFormData(initialFormData);
@@ -216,8 +214,6 @@ function Dashboard() {
       setDeletingId(null);
     }
   };
-
-  // Open Edit Task dialog
   const handleEditOpen = (task) => {
     setEditingId(task._id);
     setEditError("");
@@ -239,7 +235,7 @@ function Dashboard() {
     setDialogType("edit");
   };
 
-  // Close Edit Task dialog
+  
   const handleEditClose = () => {
     if (updating) return;
 
@@ -250,7 +246,6 @@ function Dashboard() {
     setRemovedAttachments([]);
   };
 
- 
   const handleUpdate = async (event) => {
     event.preventDefault();
 
@@ -315,7 +310,7 @@ function Dashboard() {
     }
   };
 
-  // Calculate task counts
+  
   const pendingTasks = tasks.filter(
     (task) => task.status === "pending"
   ).length;
@@ -324,7 +319,7 @@ function Dashboard() {
     (task) => task.status === "completed"
   ).length;
 
-  // Filter tasks
+  
   const filteredTasks = tasks.filter((task) => {
     if (activeFilter === "all") {
       return true;
@@ -441,7 +436,7 @@ function Dashboard() {
             <Stack
               direction={{ xs: "column", sm: "row" }}
               justifyContent="space-between"
-              alignItems={{ xs: "stretch", sm: "center" }}
+              alignitems={{ xs: "stretch", sm: "center" }}
               spacing={2}
               sx={{ mb: 3, width: "100%" }}
             >

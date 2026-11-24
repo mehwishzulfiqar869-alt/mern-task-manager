@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+
+import { signupUser, clearSignupError } from "../app/authSlice";
 
 import {
   Box,
@@ -16,13 +19,16 @@ import {
 import { Visibility, VisibilityOff } from "@mui/icons-material";
 
 import { Link } from "react-router-dom";
-import API from "../api/axios";
 
 function Signup() {
-  const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const dispatch = useDispatch();
 
-  const [error, setError] = useState("");
+  const { signupLoading, signupError } = useSelector(
+    (state) => state.auth
+  );
+
+  const [showPassword, setShowPassword] = useState(false);
+
   const [success, setSuccess] = useState("");
 
   const [errors, setErrors] = useState({});
@@ -58,7 +64,7 @@ function Signup() {
       [name]: "",
     }));
 
-    setError("");
+    dispatch(clearSignupError());
     setSuccess("");
   };
 
@@ -92,23 +98,23 @@ function Signup() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    setError("");
     setSuccess("");
+    dispatch(clearSignupError());
 
     if (!validateForm()) {
       return;
     }
 
     try {
-      setLoading(true);
+      const response = await dispatch(
+        signupUser({
+          name: formData.name.trim(),
+          email: formData.email.trim().toLowerCase(),
+          password: formData.password,
+        })
+      ).unwrap();
 
-      const response = await API.post("/auth/signup", {
-        name: formData.name.trim(),
-        email: formData.email.trim().toLowerCase(),
-        password: formData.password,
-      });
-
-      setSuccess(response.data.message + ". You can now log in.");
+      setSuccess(response.message + ". You can now log in.");
 
       setFormData({
         name: "",
@@ -117,13 +123,10 @@ function Signup() {
       });
 
       setErrors({});
+      setShowPassword(false);
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Something went wrong. Please try again.",
-      );
-    } finally {
-      setLoading(false);
+      
+      console.error("Signup failed:", err);
     }
   };
 
@@ -167,9 +170,9 @@ function Signup() {
             Sign up to manage your tasks
           </Typography>
 
-          {error && (
+          {signupError && (
             <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
+              {signupError}
             </Alert>
           )}
 
@@ -238,10 +241,10 @@ function Signup() {
               variant="contained"
               type="submit"
               size="large"
-              disabled={loading}
+              disabled={signupLoading}
               sx={{ mt: 3, py: 1.5 }}
             >
-              {loading ? (
+              {signupLoading ? (
                 <CircularProgress size={25} color="inherit" />
               ) : (
                 "Sign Up"

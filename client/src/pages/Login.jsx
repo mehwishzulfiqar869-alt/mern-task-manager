@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+
+import { loginUser } from "../app/authSlice";
 
 import {
   Container,
@@ -12,19 +15,20 @@ import {
   CircularProgress,
 } from "@mui/material";
 
-import API from "../api/axios";
-
 function Login() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
+  
+  const { loading, error } = useSelector((state) => state.auth);
+
+  
   const [formData, setFormData] = useState({
     email: "",
     password: "",
   });
 
   const [errors, setErrors] = useState({});
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
 
   const validateEmail = (email) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -43,8 +47,6 @@ function Login() {
       ...previous,
       [name]: "",
     }));
-
-    setError("");
   };
 
   const validateForm = () => {
@@ -68,34 +70,27 @@ function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    setError("");
-
     if (!validateForm()) {
       return;
     }
 
     try {
-      setLoading(true);
+      
+      const response = await dispatch(
+        loginUser({
+          email: formData.email.trim().toLowerCase(),
+          password: formData.password,
+        })
+      ).unwrap();
 
-      const response = await API.post("/auth/login", {
-        email: formData.email.trim().toLowerCase(),
-        password: formData.password,
-      });
-
-      localStorage.setItem("token", response.data.token);
-      localStorage.setItem("user", JSON.stringify(response.data.user));
-
-       if (response.data.user.role === "admin") {
-            navigate("/admin");
-          } else {
-            navigate("/Dashboard");
-          }
+      if (response.user.role === "admin") {
+        navigate("/admin");
+      } else {
+        navigate("/Dashboard");
+      }
     } catch (err) {
-      setError(
-        err.response?.data?.message || "Login failed. Please try again.",
-      );
-    } finally {
-      setLoading(false);
+     
+      console.error("Login failed:", err);
     }
   };
 
@@ -148,7 +143,11 @@ function Login() {
             disabled={loading}
             sx={{ mt: 3, py: 1.5 }}
           >
-            {loading ? <CircularProgress size={24} color="inherit" /> : "Login"}
+            {loading ? (
+              <CircularProgress size={24} color="inherit" />
+            ) : (
+              "Login"
+            )}
           </Button>
         </Box>
 

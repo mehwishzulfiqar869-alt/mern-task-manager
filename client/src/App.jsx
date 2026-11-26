@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
+import VerifyEmail from "./pages/VerifyEmail";
 import Dashboard from "./pages/Dashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminAnalytics from "./pages/AdminAnalytics";
@@ -10,31 +11,24 @@ import AdminAnalytics from "./pages/AdminAnalytics";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/AdminRoute";
 
-
-
 function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Navigate to="/signup" />} />
-
         <Route path="/signup" element={<Signup />} />
-
         <Route path="/login" element={<Login />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
 
-       
         <Route
           path="/Dashboard"
           element={
             <ProtectedRoute>
-              
-                <Dashboard />
+              <Dashboard />
             </ProtectedRoute>
           }
         />
 
-        
-        
         <Route
           path="/admin"
           element={
@@ -43,6 +37,7 @@ function App() {
             </AdminRoute>
           }
         />
+
         <Route
           path="/admin/analytics"
           element={

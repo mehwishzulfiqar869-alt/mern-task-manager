@@ -1,6 +1,12 @@
-import mongoose from "mongoose";
-import { signup, login } from "../controllers/userController.js";
+
 import express from "express";
+import {
+  signup,
+  login,
+  verifyEmail,
+  resendVerificationEmail,
+} from "../controllers/userController.js";
+
 const router = express.Router();
 
 router.get("/test", (req, res) => {
@@ -9,5 +15,7 @@ router.get("/test", (req, res) => {
 
 router.post("/signup", signup);
 router.post("/login", login);
+router.get("/verify-email", verifyEmail);
+router.post("/resend-verification", resendVerificationEmail);
 
 export default router;

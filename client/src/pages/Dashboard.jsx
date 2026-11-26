@@ -108,7 +108,7 @@ function Dashboard() {
  
   const handleLogout = () => {
     dispatch(logout());
-    navigate("./login");
+    navigate("/login");
   };
 
   const handleChange = (event) => {
@@ -352,7 +352,6 @@ function Dashboard() {
           Manage your tasks and stay productive.
         </Typography>
 
-        {/* Success message */}
         {successMessage && (
           <Alert
             severity="success"
@@ -647,7 +646,6 @@ function Dashboard() {
           </>
         )}
 
-        {/* Add Task dialog */}
         <Dialog
           open={dialogType === "add"}
           onClose={handleClose}
@@ -730,7 +728,6 @@ function Dashboard() {
                   />
                 </Box>
 
-                {/* Attachment picker */}
                 <AttachmentPicker
                   files={selectedFiles}
                   onChange={setSelectedFiles}
@@ -754,7 +751,7 @@ function Dashboard() {
           </Box>
         </Dialog>
 
-        {/* Edit Task dialog */}
+        
         <Dialog
           open={dialogType === "edit"}
           onClose={handleEditClose}
@@ -837,7 +834,7 @@ function Dashboard() {
                   />
                 </Box>
 
-                {/* Existing and new attachments */}
+                
                 {(() => {
                   const task = tasks.find(
                     (item) => item._id === editingId
@@ -901,5 +898,4 @@ function Dashboard() {
     </Box>
   );
 }
-
 export default Dashboard;

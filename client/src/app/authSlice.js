@@ -1,15 +1,33 @@
+
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import API from "../api/axios";
 
 const storedToken = localStorage.getItem("token");
 
-let storedUser = null;
+const validToken =
+  storedToken && storedToken !== "undefined"
+    ? storedToken
+    : null;
+
+const storedUserData = localStorage.getItem("user");
+
+let storedUser;
 
 try {
-  storedUser = JSON.parse(localStorage.getItem("user"));
-} catch {
-  // Keep storedUser as null if stored data is invalid
+  storedUser =
+    storedUserData && storedUserData !== "undefined"
+      ? JSON.parse(storedUserData)
+      : null;
+} catch  {
+  storedUser = null;
+  localStorage.removeItem("user");
 }
+
+if (!validToken) {
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+}
+
 
 export const loginUser = createAsyncThunk(
   "auth/loginUser",
@@ -29,7 +47,6 @@ export const loginUser = createAsyncThunk(
   }
 );
 
-
 export const signupUser = createAsyncThunk(
   "auth/signupUser",
   async (formData, { rejectWithValue }) => {
@@ -45,19 +62,18 @@ export const signupUser = createAsyncThunk(
   }
 );
 
-
 const authSlice = createSlice({
   name: "auth",
 
-  initialState: {
-    user: storedUser,
-    token: storedToken,
-    isAuthenticated: !!storedToken,
-    loading: false,
-    error: null,
-    signupLoading: false,
-    signupError: null,
-  },
+ initialState: {
+  user: storedUser,
+  token: validToken,
+  isAuthenticated: !!validToken,
+  loading: false,
+  error: null,
+  signupLoading: false,
+  signupError: null,
+},
 
   reducers: {
     logout: (state) => {
@@ -66,7 +82,6 @@ const authSlice = createSlice({
       state.isAuthenticated = false;
       state.loading = false;
       state.error = null;
-      
 
       localStorage.removeItem("token");
       localStorage.removeItem("user");
@@ -74,7 +89,7 @@ const authSlice = createSlice({
 
     clearSignupError: (state) => {
       state.signupError = null;
-       },
+    },
   },
 
   extraReducers: (builder) => {
@@ -96,27 +111,26 @@ const authSlice = createSlice({
         state.error = action.payload;
         state.isAuthenticated = false;
       })
-        .addCase(signupUser.pending, (state) => {
+
+      .addCase(signupUser.pending, (state) => {
         state.signupLoading = true;
         state.signupError = null;
-        })
+      })
 
-        .addCase(signupUser.fulfilled, (state) => {
+      .addCase(signupUser.fulfilled, (state) => {
         state.signupLoading = false;
         state.signupError = null;
-        })
 
-        .addCase(signupUser.rejected, (state, action) => {
+       
+      })
+
+      .addCase(signupUser.rejected, (state, action) => {
         state.signupLoading = false;
         state.signupError = action.payload;
-        });
-
-
-
-
+      });
   },
 });
 
-export const { logout , clearSignupError } = authSlice.actions;
+export const { logout, clearSignupError } = authSlice.actions;
 
 export default authSlice.reducer;

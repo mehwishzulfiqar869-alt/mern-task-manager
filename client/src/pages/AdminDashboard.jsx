@@ -233,7 +233,7 @@ function AdminDashboard() {
 
   const handleRejectSubmit = () => {
     if (!rejectionReason.trim()) {
-      setActionError("Please enter a rejection reason.");
+      setActionError("Please Enter a Rejection Reason.");
       return;
     }
 
@@ -248,14 +248,14 @@ function AdminDashboard() {
     setTasks((prevTasks) => [newTask, ...prevTasks]);
 
     setActionError("");
-    setSuccess(message || "Task assigned successfully.");
+    setSuccess(message || "Task Assign successfully.");
   };
 
   const handleUserAdded = (newUser, message) => {
     setUsers((prevUsers) => [newUser, ...prevUsers]);
 
     setActionError("");
-    setSuccess(message || "User created successfully.");
+    setSuccess(message || "User Created Successfully.");
   };
 
   const handleLogout = () => {
@@ -310,7 +310,7 @@ function AdminDashboard() {
           >
             <Box>
               <Typography variant="h4" fontWeight="bold">
-                Admin Dashboard
+                Admin dashboard
               </Typography>
 
               <Typography color="text.secondary">

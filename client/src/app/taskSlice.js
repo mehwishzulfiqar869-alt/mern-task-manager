@@ -9,7 +9,7 @@ export const fetchTasks = createAsyncThunk(
             return response.data.tasks || [];
         }catch(err){
             return ThunkAPI.rejectWithValue(
-                err.reponse?.data?.message || "Fauiled to fetch task"
+                err.response?.data?.message || "Fauiled to fetch task"
             );
         }
     }
@@ -17,17 +17,18 @@ export const fetchTasks = createAsyncThunk(
 
 
 export const addTask = createAsyncThunk(
-    "tasks/addTask" , 
-     async(taskData , ThunkAPI)=>{
-    try{
-        const response  = await API.post("/tasks" , taskData);
-        return response.data.tasks
-    }catch(err){
-         return ThunkAPI.rejectwithValue(
-            err.response?.data?.message || "Failed to add task"
-         );
+  "tasks/addTask",
+  async (taskData, ThunkAPI) => {
+    try {
+      const response = await API.post("/tasks", taskData);
+
+      return response.data.task;
+    } catch (err) {
+      return ThunkAPI.rejectWithValue(
+        err.response?.data?.message || "Failed to add task"
+      );
     }
-    }
+  }
 );
 
 
@@ -46,18 +47,17 @@ export const updateTask = createAsyncThunk(
 );
 
 export const deleteTask = createAsyncThunk(
-    "tasks/deleteTask" , 
-    async(taskId, ThunkAPI)=>{
-        try{
-             await API.deleteTask(`/tasks${taskId}` , deleteTask)
-            return taskId;
-        }catch(err){
-            return ThunkAPI.rejectWithValue(
-                err.response?.data?.message || "failed to delete task"
-            );
-        }
+  "tasks/deleteTask",
+  async (taskId, ThunkAPI) => {
+    try {
+      await API.delete(`/tasks/${taskId}`);
+      return taskId;
+    } catch (err) {
+      return ThunkAPI.rejectWithValue(
+        err.response?.data?.message || "Failed to delete task"
+      );
     }
-
+  }
 );
 
 const initialState = {
@@ -82,7 +82,6 @@ const taskSlice = createSlice({
 
     },
 
-
     extraReducers:(builder)=>{
         builder
 
@@ -102,7 +101,6 @@ const taskSlice = createSlice({
         state.loading = false;
         state.error = action.payload || "Failed to fetch tasks";
       })
-
 
       .addCase(addTask.pending, (state) => {
         state.actionError = "";
@@ -157,7 +155,5 @@ const taskSlice = createSlice({
       });
   },
 });
-
-
 export const { clearActionError, clearFetchError } = taskSlice.actions;
 export default taskSlice.reducer;

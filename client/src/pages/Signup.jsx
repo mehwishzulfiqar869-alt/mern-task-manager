@@ -1,6 +1,7 @@
+
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-
+import { Link } from "react-router-dom";
 import { signupUser, clearSignupError } from "../app/authSlice";
 
 import {
@@ -18,8 +19,6 @@ import {
 
 import { Visibility, VisibilityOff } from "@mui/icons-material";
 
-import { Link } from "react-router-dom";
-
 function Signup() {
   const dispatch = useDispatch();
 
@@ -28,9 +27,7 @@ function Signup() {
   );
 
   const [showPassword, setShowPassword] = useState(false);
-
   const [success, setSuccess] = useState("");
-
   const [errors, setErrors] = useState({});
 
   const [formData, setFormData] = useState({
@@ -114,7 +111,11 @@ function Signup() {
         })
       ).unwrap();
 
-      setSuccess(response.message + ". You can now log in.");
+
+      setSuccess(
+        response.message ||
+          "Account created successfully. Please check your email to verify your account."
+      );
 
       setFormData({
         name: "",
@@ -125,7 +126,6 @@ function Signup() {
       setErrors({});
       setShowPassword(false);
     } catch (err) {
-      
       console.error("Signup failed:", err);
     }
   };
@@ -149,10 +149,10 @@ function Signup() {
           }}
         >
           <Typography
-            variant="h4"
-            fontWeight="bold"
-            color="primary"
-            textAlign="center"
+            sx = {{ variant :"h4",
+            fontWeight:"bold",
+            color:"primary",
+            textAlign:"center"}}
           >
             Task Manager
           </Typography>

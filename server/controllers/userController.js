@@ -212,21 +212,17 @@ export const verifyEmail = async (req, res) => {
         message: "Verification token is missing.",
       });
     }
-
-    // Step 1: Hash the token received from the email
     const hashedToken = crypto
       .createHash("sha256")
       .update(token)
       .digest("hex");
 
-    // Step 2: Find the user using the hashed token
     const user = await User.findOne({
       emailVerificationToken: hashedToken,
     });
 
-    // Step 3: Check whether the token has already been used
     if (!user) {
-      // A previous request may already have verified this account
+    
       const alreadyVerified = await User.findOne({
         isEmailVerified: true,
       });
@@ -244,7 +240,6 @@ export const verifyEmail = async (req, res) => {
       });
     }
 
-    // Step 4: Check token expiry
     if (
       !user.emailVerificationExpires ||
       user.emailVerificationExpires <= new Date()
@@ -256,7 +251,6 @@ export const verifyEmail = async (req, res) => {
       });
     }
 
-    // Step 5: Verify email
     user.isEmailVerified = true;
     user.emailVerificationToken = undefined;
     user.emailVerificationExpires = undefined;
@@ -278,13 +272,10 @@ export const verifyEmail = async (req, res) => {
   }
 };
 
-
-
-export const resendVerificationEmail = async (req, res) => {
+export const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
-
-    if (!email || !email.trim()) {
+    if (typeof email !== "string" || !email.trim()) {
       return res.status(400).json({
         message: "Email is required.",
       });
@@ -292,72 +283,133 @@ export const resendVerificationEmail = async (req, res) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
+    if (!validateEmail(normalizedEmail)) {
+      return res.status(400).json({
+        message: "Please enter a valid email address.",
+      });
+    }
     const user = await User.findOne({
       email: normalizedEmail,
     });
 
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found.",
+    const successMessage =
+      "If an account exists with this email, a password reset link has been sent.";
+
+    if (!user || !user.isEmailVerified) {
+      return res.status(200).json({
+        message: successMessage,
       });
     }
 
-    if (user.isEmailVerified) {
-      return res.status(400).json({
-        message: "Your email is already verified. Please log in.",
-      });
-    }
-
-    // Generate a new verification token
-    const verificationToken = crypto
-      .randomBytes(32)
-      .toString("hex");
-
-    // Hash the token before saving it in MongoDB
-    const hashedVerificationToken = crypto
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    const hashedResetToken = crypto
       .createHash("sha256")
-      .update(verificationToken)
+      .update(resetToken)
       .digest("hex");
 
-    // Give the new token 15 minutes
-    user.emailVerificationToken = hashedVerificationToken;
-
-    user.emailVerificationExpires = new Date(
+    const resetExpires = new Date(
       Date.now() + 15 * 60 * 1000
     );
 
+    user.resetPasswordToken = hashedResetToken;
+    user.resetPasswordExpires = resetExpires;
+
     await user.save();
+    
+    const resetURL =
+      `${process.env.CLIENT_URL}/reset-password/${resetToken}`;
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: "Reset Your Task Manager Password",
+        html: `
+          <h2>Password Reset Request</h2>
 
-    // Create the verification URL
-    const verificationURL = `${process.env.CLIENT_URL}/verify-email?token=${verificationToken}`;
+          <p>Hello ${user.name},</p>
+          <p>We received a request to reset your password.</p>
+          <p>Click the link below to create a new password:</p>
+          <a href="${resetURL}">
+            Reset My Password
+          </a>
 
-    // Send a new email
-    await sendEmail({
-      to: user.email,
-      subject: "Verify your Task Manager email",
-      html: `
-        <h2>Hello ${user.name}!</h2>
+          <p>This link expires in 15 minutes.</p>
+          <p>If you did not request a password reset,
+          please ignore this email.</p>
+        `,
+      });
+    } catch (emailError) {
+      
+      user.resetPasswordToken = undefined;
+      user.resetPasswordExpires = undefined;
 
-        <p>You requested a new email verification link.</p>
-
-        <p>Please click below to verify your email:</p>
-
-        <a href="${verificationURL}">
-          Verify My Email
-        </a>
-
-        <p>This link expires in 15 minutes.</p>
-      `,
-    });
+      await user.save();
+      throw emailError;
+    }
 
     return res.status(200).json({
-      message: "A new verification email has been sent.",
+      message: successMessage,
     });
-  } catch (err) {
-    console.error("Resend verification error:", err);
 
+  } catch (err) {
+    console.error("Forgot password error:", err);
     return res.status(500).json({
-      message: "Could not send verification email. Please try again.",
+      message: "Unable to process your request. Please try again.",
     });
   }
 };
+
+
+export const resetPassword = async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { password } = req.body;
+
+    if (!token || typeof password !== "string" || !password) {
+      return res.status(400).json({
+        message: "Token and new password are required.",
+      });
+    }
+
+    if (!validatePassword(password)) {
+      return res.status(400).json({
+        message:
+          "Password must have at least 8 characters, one uppercase letter, one lowercase letter, one number and one special character",
+      });
+    }
+  
+    const hashedToken = crypto
+      .createHash("sha256")
+      .update(token)
+      .digest("hex");
+
+    const user = await User.findOne({
+      resetPasswordToken: hashedToken,
+      resetPasswordExpires: { $gt: new Date() },
+    });
+
+    if (!user) {
+      return res.status(400).json({
+        message: "Password reset link is invalid or expired.",
+      });
+    }
+    const hashedPassword = await bcrypt.hash(password, 10);
+    user.password = hashedPassword;
+
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpires = undefined;
+
+    await user.save();
+
+    return res.status(200).json({
+      message: "Password reset successfully. You can now log in.",
+    });
+
+  } catch (err) {
+    console.error("Reset password error:", err);
+    return res.status(500).json({
+      message: "Password reset failed. Please try again.",
+    });
+  }
+};
+
+

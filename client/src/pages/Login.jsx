@@ -136,6 +136,19 @@ function Login() {
             helperText={errors.password}
           />
 
+          <Box textAlign="right" mt={1}>
+          <Link
+            to="/forgot-password"
+            style={{
+              textDecoration: "none",
+              color: "#1976d2",
+              fontSize: "14px",
+            }}
+          >
+            Forgot Password?
+          </Link>
+        </Box>
+
           <Button
             fullWidth
             type="submit"

@@ -18,7 +18,7 @@ try {
     storedUserData && storedUserData !== "undefined"
       ? JSON.parse(storedUserData)
       : null;
-} catch  {
+} catch {
   storedUser = null;
   localStorage.removeItem("user");
 }
@@ -27,7 +27,6 @@ if (!validToken) {
   localStorage.removeItem("token");
   localStorage.removeItem("user");
 }
-
 
 export const loginUser = createAsyncThunk(
   "auth/loginUser",
@@ -62,18 +61,66 @@ export const signupUser = createAsyncThunk(
   }
 );
 
+export const forgotPassword = createAsyncThunk(
+  "auth/forgotPassword",
+  async (email, { rejectWithValue }) => {
+    try {
+      const response = await API.post(
+        "/auth/forgot-password",
+        { email }
+      );
+
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+          "Unable to send reset link"
+      );
+    }
+  }
+);
+
+export const resetPassword = createAsyncThunk(
+  "auth/resetPassword",
+  async ({ token, password }, { rejectWithValue }) => {
+    try {
+      const response = await API.post(
+        `/auth/reset-password/${token}`,
+        { password }
+      );
+
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+          "Password reset failed"
+      );
+    }
+  }
+);
+
 const authSlice = createSlice({
   name: "auth",
 
- initialState: {
-  user: storedUser,
-  token: validToken,
-  isAuthenticated: !!validToken,
-  loading: false,
-  error: null,
-  signupLoading: false,
-  signupError: null,
-},
+  initialState: {
+    user: storedUser,
+    token: validToken,
+    isAuthenticated: !!validToken,
+
+    loading: false,
+    error: null,
+
+    signupLoading: false,
+    signupError: null,
+
+    forgotPasswordLoading: false,
+    forgotPasswordError: null,
+    forgotPasswordSuccess: null,
+
+    resetPasswordLoading: false,
+    resetPasswordError: null,
+    resetPasswordSuccess: null,
+  },
 
   reducers: {
     logout: (state) => {
@@ -90,10 +137,24 @@ const authSlice = createSlice({
     clearSignupError: (state) => {
       state.signupError = null;
     },
+
+    clearForgotPassword: (state) => {
+      state.forgotPasswordError = null;
+      state.forgotPasswordSuccess = null;
+      state.forgotPasswordLoading = false;
+    },
+
+    clearResetPassword: (state) => {
+      state.resetPasswordError = null;
+      state.resetPasswordSuccess = null;
+      state.resetPasswordLoading = false;
+    },
   },
 
   extraReducers: (builder) => {
     builder
+
+      
       .addCase(loginUser.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -112,6 +173,7 @@ const authSlice = createSlice({
         state.isAuthenticated = false;
       })
 
+      // SIGNUP
       .addCase(signupUser.pending, (state) => {
         state.signupLoading = true;
         state.signupError = null;
@@ -120,17 +182,54 @@ const authSlice = createSlice({
       .addCase(signupUser.fulfilled, (state) => {
         state.signupLoading = false;
         state.signupError = null;
-
-       
       })
 
       .addCase(signupUser.rejected, (state, action) => {
         state.signupLoading = false;
         state.signupError = action.payload;
+      })
+
+      // FORGOT PASSWORD
+      .addCase(forgotPassword.pending, (state) => {
+        state.forgotPasswordLoading = true;
+        state.forgotPasswordError = null;
+        state.forgotPasswordSuccess = null;
+      })
+
+      .addCase(forgotPassword.fulfilled, (state, action) => {
+        state.forgotPasswordLoading = false;
+        state.forgotPasswordSuccess = action.payload.message;
+      })
+
+      .addCase(forgotPassword.rejected, (state, action) => {
+        state.forgotPasswordLoading = false;
+        state.forgotPasswordError = action.payload;
+      })
+
+      // RESET PASSWORD
+      .addCase(resetPassword.pending, (state) => {
+        state.resetPasswordLoading = true;
+        state.resetPasswordError = null;
+        state.resetPasswordSuccess = null;
+      })
+
+      .addCase(resetPassword.fulfilled, (state, action) => {
+        state.resetPasswordLoading = false;
+        state.resetPasswordSuccess = action.payload.message;
+      })
+
+      .addCase(resetPassword.rejected, (state, action) => {
+        state.resetPasswordLoading = false;
+        state.resetPasswordError = action.payload;
       });
   },
 });
 
-export const { logout, clearSignupError } = authSlice.actions;
+export const {
+  logout,
+  clearSignupError,
+  clearForgotPassword,
+  clearResetPassword,
+} = authSlice.actions;
 
 export default authSlice.reducer;

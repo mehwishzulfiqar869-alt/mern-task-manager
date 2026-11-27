@@ -29,7 +29,7 @@ const userSchema = new mongoose.Schema(
       default: "user",
     },
 
-    
+    // Email verification fields
     isEmailVerified: {
       type: Boolean,
       default: false,
@@ -42,8 +42,18 @@ const userSchema = new mongoose.Schema(
     emailVerificationExpires: {
       type: Date,
     },
+
+    resetPasswordToken: {
+      type: String,
+    },
+
+    resetPasswordExpires: {
+      type: Date,
+    },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+  }
 );
 
 const User = mongoose.model("User", userSchema);

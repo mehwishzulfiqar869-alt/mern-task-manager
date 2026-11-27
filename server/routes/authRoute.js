@@ -4,7 +4,8 @@ import {
   signup,
   login,
   verifyEmail,
-  resendVerificationEmail,
+  forgotPassword,
+  resetPassword,
 } from "../controllers/userController.js";
 
 const router = express.Router();
@@ -16,6 +17,6 @@ router.get("/test", (req, res) => {
 router.post("/signup", signup);
 router.post("/login", login);
 router.get("/verify-email", verifyEmail);
-router.post("/resend-verification", resendVerificationEmail);
-
+router.post("/forgot-password", forgotPassword);
+router.post("/reset-password/:token", resetPassword);
 export default router;

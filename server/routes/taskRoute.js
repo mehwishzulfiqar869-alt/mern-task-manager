@@ -21,8 +21,6 @@ router.get("/", getTasks);
 router.post("/", uploadAttachments, createTask);
 router.patch("/:id", uploadAttachments, updateTask);
 router.delete("/:id", deleteTask);
-
-// Secure attachment access (owner or admin checked by controller)
 router.get("/:id/attachments/:filename", downloadAttachment);
 
 export default router;

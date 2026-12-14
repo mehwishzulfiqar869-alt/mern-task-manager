@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
@@ -29,10 +28,11 @@ const userSchema = new mongoose.Schema(
       default: "user",
     },
 
-    // Email verification fields
+    
     isEmailVerified: {
       type: Boolean,
-      default: false,
+     
+      default: true,
     },
 
     emailVerificationToken: {

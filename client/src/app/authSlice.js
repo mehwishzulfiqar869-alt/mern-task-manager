@@ -173,7 +173,7 @@ const authSlice = createSlice({
         state.isAuthenticated = false;
       })
 
-      // SIGNUP
+     
       .addCase(signupUser.pending, (state) => {
         state.signupLoading = true;
         state.signupError = null;
@@ -189,7 +189,6 @@ const authSlice = createSlice({
         state.signupError = action.payload;
       })
 
-      // FORGOT PASSWORD
       .addCase(forgotPassword.pending, (state) => {
         state.forgotPasswordLoading = true;
         state.forgotPasswordError = null;
@@ -205,8 +204,6 @@ const authSlice = createSlice({
         state.forgotPasswordLoading = false;
         state.forgotPasswordError = action.payload;
       })
-
-      // RESET PASSWORD
       .addCase(resetPassword.pending, (state) => {
         state.resetPasswordLoading = true;
         state.resetPasswordError = null;

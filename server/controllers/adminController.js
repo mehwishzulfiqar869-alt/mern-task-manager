@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import User from "../models/User.js";
 import Task from "../models/task.js";
 import bcrypt from "bcryptjs";
+import Question from "../models/Question.js";
 import { attachmentMetadata, removeUploadedFiles } from "../utils/attachments.js";
 
 export const getAllUsers = async (req, res) => {
@@ -187,7 +188,10 @@ export const getAllTasks = async (req, res) => {
   }
 };
 
+
 export const assignTask = async (req, res) => {
+  let task;
+
   try {
     const {
       userId,
@@ -195,15 +199,18 @@ export const assignTask = async (req, res) => {
       description,
       priority,
       dueDate,
+      questions,
     } = req.body;
 
+    // Validate assigned user
     if (!mongoose.isValidObjectId(userId)) {
       await removeUploadedFiles(req.files);
       return res.status(400).json({
         message: "Invalid user ID",
       });
     }
-   
+
+    // Validate task details
     if (!title?.trim() || !description?.trim() || !dueDate) {
       await removeUploadedFiles(req.files);
       return res.status(400).json({
@@ -211,7 +218,6 @@ export const assignTask = async (req, res) => {
       });
     }
 
-   
     if (
       priority &&
       !["low", "medium", "high"].includes(priority)
@@ -222,7 +228,65 @@ export const assignTask = async (req, res) => {
       });
     }
 
-    
+    // Parse questions (FormData sends JSON as a string)
+    let parsedQuestions = [];
+
+    if (questions) {
+      try {
+        parsedQuestions =
+          typeof questions === "string"
+            ? JSON.parse(questions)
+            : questions;
+      } catch {
+        await removeUploadedFiles(req.files);
+        return res.status(400).json({
+          message: "Invalid questions data",
+        });
+      }
+    }
+
+    if (!Array.isArray(parsedQuestions)) {
+      await removeUploadedFiles(req.files);
+      return res.status(400).json({
+        message: "Questions must be an array",
+      });
+    }
+
+    // Validate every question before creating the task
+    for (const item of parsedQuestions) {
+      if (
+        !item.question?.trim() ||
+        !["mcq", "text"].includes(item.questionType) ||
+        !Number.isFinite(Number(item.weightage)) ||
+        Number(item.weightage) <= 0
+      ) {
+        await removeUploadedFiles(req.files);
+        return res.status(400).json({
+          message: "Invalid question or weightage",
+        });
+      }
+
+      if (item.questionType === "mcq") {
+        const options = Array.isArray(item.options)
+          ? item.options.map((option) => option.trim())
+          : [];
+
+        if (
+          options.length < 2 ||
+          options.some((option) => !option) ||
+          new Set(options).size !== options.length ||
+          !options.includes(item.correctAnswer?.trim())
+        ) {
+          await removeUploadedFiles(req.files);
+          return res.status(400).json({
+            message:
+              "MCQ must have at least two unique options and a valid correct answer",
+          });
+        }
+      }
+    }
+
+    // Check assigned user
     const assignedUser = await User.findById(userId);
 
     if (!assignedUser) {
@@ -232,15 +296,13 @@ export const assignTask = async (req, res) => {
       });
     }
 
-    
-    const task = await Task.create({
+    // Create task
+    task = await Task.create({
       title,
       description,
       priority: priority || "medium",
       dueDate,
       user: assignedUser._id,
-
-     
       status: "pending",
       approvalStatus: "approved",
       rejectionReason: "",
@@ -249,23 +311,50 @@ export const assignTask = async (req, res) => {
       attachments: attachmentMetadata(req.files, req.user.id),
     });
 
+    // Save questions linked to this task
+    if (parsedQuestions.length > 0) {
+      const questionsToSave = parsedQuestions.map((item) => ({
+        question: item.question.trim(),
+        questionType: item.questionType,
+        options:
+          item.questionType === "mcq"
+            ? item.options.map((option) => option.trim())
+            : [],
+        correctAnswer:
+          item.questionType === "mcq"
+            ? item.correctAnswer.trim()
+            : undefined,
+        weightage: Number(item.weightage),
+        createdBy: req.user.id,
+        task: task._id,
+      }));
+
+      await Question.insertMany(questionsToSave);
+    }
+
     await task.populate("user", "name email");
     await task.populate("reviewedBy", "name email");
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "Task assigned successfully",
       task,
     });
+
   } catch (error) {
+  
+    if (task) {
+      await Task.findByIdAndDelete(task._id);
+    }
+
     await removeUploadedFiles(req.files);
+
     console.error("Assign task error:", error.message);
 
-    res.status(400).json({
+    return res.status(400).json({
       message: error.message || "Failed to assign task",
     });
   }
 };
-
 
 export const updateTaskApproval = async (req, res) => {
   try {

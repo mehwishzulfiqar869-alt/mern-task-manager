@@ -6,6 +6,8 @@ import { connectDB } from "./config/db.js";
 import authRoute from "./routes/authRoute.js";
 import taskRoutes from "./routes/taskRoute.js";
 import adminRoute from "./routes/adminRoute.js";
+import questionRoutes from "./routes/questionRoute.js";
+import taskSubmissionRoutes from "./routes/taskSubmissionRoutes.js";
 
 dotenv.config();
 
@@ -25,6 +27,8 @@ app.get("/test", (req, res) => {
 app.use("/api/auth", authRoute);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/admin", adminRoute);
+app.use("/api/questions", questionRoutes);
+app.use("/api/task-submissions" , taskSubmissionRoutes)
 
 app.use(async (error, req, res, _next) => {
   const { removeUploadedFiles } = await import("./utils/attachments.js");

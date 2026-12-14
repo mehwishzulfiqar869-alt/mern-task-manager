@@ -2,6 +2,7 @@
 import { useState } from "react";
 import API from "../../api/axios";
 import AttachmentPicker from "../AttachmentPicker";
+import QuestionManager from "../Questions.jsx/QuestionManager";
 
 import {
   Dialog,
@@ -31,8 +32,8 @@ function AssignTaskDialog({ open, onClose, users, onAssigned }) {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [files, setFiles] = useState([]);
+  const [questions, setQuestions] = useState([]);
 
-  
   const regularUsers = users.filter((user) => user.role === "user");
 
   const handleChange = (e) => {
@@ -44,13 +45,58 @@ function AssignTaskDialog({ open, onClose, users, onAssigned }) {
     }));
   };
 
+  const resetForm = () => {
+    setFormData(initialFormData);
+    setFiles([]);
+    setQuestions([]);
+    setError("");
+  };
+
   const handleClose = () => {
     if (submitting) return;
 
-    setFormData(initialFormData);
-    setFiles([]);
-    setError("");
+    resetForm();
     onClose();
+  };
+
+  const validateQuestions = () => {
+    for (let i = 0; i < questions.length; i++) {
+      const q = questions[i];
+      const questionNumber = i + 1;
+
+      if (!q.question?.trim()) {
+        return `Please enter question ${questionNumber}.`;
+      }
+
+      const weightage = Number(q.weightage);
+
+      if (!Number.isFinite(weightage) || weightage <= 0) {
+        return `Please enter a valid weightage for question ${questionNumber}.`;
+      }
+
+      if (q.questionType === "mcq") {
+        const options = q.options.map((option) => option.trim());
+        const nonEmptyOptions = options.filter(Boolean);
+
+        if (nonEmptyOptions.length < 2) {
+          return `Question ${questionNumber} must have at least two options.`;
+        }
+
+        if (new Set(nonEmptyOptions).size !== nonEmptyOptions.length) {
+          return `Question ${questionNumber} contains duplicate options.`;
+        }
+
+        if (!q.correctAnswer?.trim()) {
+          return `Please select the correct answer for question ${questionNumber}.`;
+        }
+
+        if (!nonEmptyOptions.includes(q.correctAnswer.trim())) {
+          return `The correct answer for question ${questionNumber} must match one of its options.`;
+        }
+      }
+    }
+
+    return "";
   };
 
   const handleSubmit = async (e) => {
@@ -78,14 +124,49 @@ function AssignTaskDialog({ open, onClose, users, onAssigned }) {
       return;
     }
 
+    const questionError = validateQuestions();
+
+    if (questionError) {
+      setError(questionError);
+      return;
+    }
+
     setSubmitting(true);
 
     try {
       const payload = new FormData();
-      Object.entries({ ...formData, title: formData.title.trim(), description: formData.description.trim() }).forEach(([key, value]) => payload.append(key, value));
-      files.forEach((file) => payload.append("attachments", file));
+
+      Object.entries({
+        ...formData,
+        title: formData.title.trim(),
+        description: formData.description.trim(),
+      }).forEach(([key, value]) => {
+        payload.append(key, value);
+      });
+
+      const formattedQuestions = questions.map((q) => ({
+        question: q.question.trim(),
+        questionType: q.questionType,
+        options:
+          q.questionType === "mcq"
+            ? q.options.map((option) => option.trim())
+            : [],
+        correctAnswer:
+          q.questionType === "mcq"
+            ? q.correctAnswer.trim()
+            : undefined,
+        weightage: Number(q.weightage),
+      }));
+
+      payload.append("questions", JSON.stringify(formattedQuestions));
+
+      files.forEach((file) => {
+        payload.append("attachments", file);
+      });
+
       const response = await API.post(
-        "/admin/tasks/assign", payload,
+        "/admin/tasks/assign",
+        payload,
         {
           headers: {
             Authorization: `Bearer ${localStorage.getItem("token")}`,
@@ -95,9 +176,7 @@ function AssignTaskDialog({ open, onClose, users, onAssigned }) {
 
       onAssigned(response.data.task, response.data.message);
 
-      setFormData(initialFormData);
-      setFiles([]);
-      setError("");
+      resetForm();
       onClose();
     } catch (err) {
       setError(
@@ -185,11 +264,15 @@ function AssignTaskDialog({ open, onClose, users, onAssigned }) {
             </TextField>
 
             <Box>
-                    <Typography variant="body2" fontWeight="medium" sx={{ mb: 1 }}>
-                    Due Date
-                    </Typography>
+              <Typography
+                variant="body2"
+                fontWeight="medium"
+                sx={{ mb: 1 }}
+              >
+                Due Date
+              </Typography>
 
-                <TextField
+              <TextField
                 fullWidth
                 required
                 type="date"
@@ -197,11 +280,36 @@ function AssignTaskDialog({ open, onClose, users, onAssigned }) {
                 value={formData.dueDate}
                 onChange={handleChange}
                 inputProps={{
-                min: new Date().toISOString().split("T")[0],
+                  min: new Date().toISOString().split("T")[0],
                 }}
-                />
+              />
             </Box>
-            <AttachmentPicker files={files} onChange={setFiles} />
+
+            <AttachmentPicker
+              files={files}
+              onChange={setFiles}
+            />
+
+            {/* Questions and weightage */}
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="h6" gutterBottom>
+                Task Questions
+              </Typography>
+
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mb: 2 }}
+              >
+                Add MCQ or text questions and assign marks to each question.
+              </Typography>
+
+              <QuestionManager
+                questions={questions}
+                setQuestions={setQuestions}
+                isAdmin={true}
+              />
+            </Box>
           </Stack>
         </DialogContent>
 

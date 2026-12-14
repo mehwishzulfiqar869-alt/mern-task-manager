@@ -65,10 +65,7 @@ export const signup = async (req, res) => {
         message: "Email is already registered",
       });
     }
-
-    
     const hashedPassword = await bcrypt.hash(password, 10);
-  
     const verificationToken = crypto.randomBytes(32).toString("hex");
 
     const hashedVerificationToken = crypto

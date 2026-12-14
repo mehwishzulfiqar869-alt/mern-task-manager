@@ -9,6 +9,7 @@ import {
   updateTask,
   deleteTask,
   downloadAttachment,
+  getTaskStatus,
 } from "../controllers/taskController.js";
 
 const router = express.Router();
@@ -21,6 +22,7 @@ router.get("/", getTasks);
 router.post("/", uploadAttachments, createTask);
 router.patch("/:id", uploadAttachments, updateTask);
 router.delete("/:id", deleteTask);
+router.get("/status",getTaskStatus);
 router.get("/:id/attachments/:filename", downloadAttachment);
 
 export default router;

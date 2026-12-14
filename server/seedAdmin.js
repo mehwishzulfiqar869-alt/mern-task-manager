@@ -1,4 +1,3 @@
-
 import "dotenv/config";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
@@ -32,6 +31,7 @@ const createAdmin = async () => {
     if (existingUser) {
       
       existingUser.role = "admin";
+      existingUser.isEmailVerified = true;
       await existingUser.save();
 
       console.log("Existing account promoted to admin!");
@@ -45,6 +45,7 @@ const createAdmin = async () => {
         email,
         password: hashedPassword,
         role: "admin",
+        isEmailVerified: true,
       });
 
       console.log("Admin account created successfully!");

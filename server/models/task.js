@@ -52,9 +52,7 @@ const taskSchema = new mongoose.Schema(
       required: true,
       trim: true,
       minlength: [6, "Description must be at least 6 characters"],
-    },
-
-    
+    }, 
     status: {
       type: String,
       enum: ["pending", "in-progress", "completed"],
@@ -115,6 +113,7 @@ const taskSchema = new mongoose.Schema(
       type:[attachmentSchema],
       default:[]
     },
+    
   },
   {
     timestamps: true,

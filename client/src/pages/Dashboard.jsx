@@ -1,7 +1,9 @@
+
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import {logout} from "../app/authSlice"
+import { logout } from "../app/authSlice";
+import QuestionManager from "../components/Questions.jsx/QuestionManager";
 
 import {
   fetchTasks,
@@ -14,6 +16,7 @@ import {
 import TaskBoard from "../components/TaskBoard";
 import AttachmentPicker from "../components/AttachmentPicker";
 import AttachmentList from "../components/AttachmentList";
+import API from "../api/axios";
 
 import {
   Box,
@@ -33,28 +36,46 @@ import {
   DialogActions,
   TextField,
   MenuItem,
+  Divider,
+  Radio,
+  RadioGroup,
+  FormControlLabel,
 } from "@mui/material";
 
 function Dashboard() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  
+  // Task creation questions
+  const [questions, setQuestions] = useState([]);
+
+  // Assessment questions
+  const [viewQuestions, setViewQuestions] = useState([]);
+  const [selectedTaskTitle, setSelectedTaskTitle] = useState("");
+  const [selectedTaskId, setSelectedTaskId] = useState(null);
+
+  const [answers, setAnswers] = useState({});
+  const [existingSubmission, setExistingSubmission] = useState(null);
+
+  const [questionsLoading, setQuestionsLoading] = useState(false);
+  const [questionsError, setQuestionsError] = useState("");
+  const [questionsDialogOpen, setQuestionsDialogOpen] = useState(false);
+
+  const [submittingAnswers, setSubmittingAnswers] = useState(false);
+  const [submissionError, setSubmissionError] = useState("");
+
   const { tasks, loading, error, actionError } = useSelector(
     (state) => state.tasks
   );
 
- 
   useEffect(() => {
     dispatch(fetchTasks());
   }, [dispatch]);
 
-  
   const updateTaskFromUI = (taskId, taskData) => {
     return dispatch(updateTask({ taskId, taskData })).unwrap();
   };
 
- 
   const [activeFilter, setActiveFilter] = useState("all");
   const [deletingId, setDeletingId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -105,7 +126,6 @@ function Dashboard() {
     return "";
   };
 
- 
   const handleLogout = () => {
     dispatch(logout());
     navigate("/login");
@@ -125,17 +145,17 @@ function Dashboard() {
     });
   };
 
-  
+  // Open Add Task dialog
   const handleOpen = () => {
     setFormError("");
     dispatch(clearActionError());
     setSuccessMessage("");
     setFormData(initialFormData);
     setSelectedFiles([]);
+    setQuestions([]);
     setDialogType("add");
   };
 
-  
   const handleClose = () => {
     if (submitting) return;
 
@@ -143,7 +163,7 @@ function Dashboard() {
     setFormError("");
   };
 
-  
+  // Create Task
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -173,10 +193,14 @@ function Dashboard() {
       selectedFiles.forEach((file) => {
         payload.append("attachments", file);
       });
+
+      payload.append("questions", JSON.stringify(questions));
+
       await dispatch(addTask(payload)).unwrap();
 
       setFormData(initialFormData);
       setSelectedFiles([]);
+      setQuestions([]);
       setDialogType(null);
       setSuccessMessage("Task created successfully!");
     } catch (err) {
@@ -192,7 +216,7 @@ function Dashboard() {
     }
   };
 
-  
+  // Delete Task
   const handleDelete = async (taskId) => {
     const confirmDelete = window.confirm(
       "Are you sure you want to delete this task?"
@@ -214,9 +238,156 @@ function Dashboard() {
       setDeletingId(null);
     }
   };
+
+  // Load questions and previous submission
+  const handleViewQuestions = async (task) => {
+    setSelectedTaskTitle(task.title);
+    setSelectedTaskId(task._id);
+
+    setViewQuestions([]);
+    setAnswers({});
+    setExistingSubmission(null);
+
+    setQuestionsError("");
+    setSubmissionError("");
+
+    setQuestionsDialogOpen(true);
+
+    try {
+      setQuestionsLoading(true);
+
+      const [questionsResponse, submissionResponse] =
+        await Promise.all([
+          API.get(`/task-submissions/questions/${task._id}`),
+          API.get(`/task-submissions/${task._id}`),
+        ]);
+
+      const fetchedQuestions =
+        questionsResponse.data.questions || [];
+
+      const previousSubmission =
+        submissionResponse.data.submissions?.[0] || null;
+
+      setViewQuestions(fetchedQuestions);
+      setExistingSubmission(previousSubmission);
+
+      const initialAnswers = {};
+
+      fetchedQuestions.forEach((question) => {
+        initialAnswers[question._id] = "";
+      });
+
+      setAnswers(initialAnswers);
+    } catch (err) {
+      console.error("Load assessment error:", err);
+
+      setQuestionsError(
+        err.response?.data?.message ||
+          "Failed to load questions. Please try again."
+      );
+    } finally {
+      setQuestionsLoading(false);
+    }
+  };
+
+  // Close Assessment dialog
+  const handleCloseQuestions = () => {
+    if (questionsLoading || submittingAnswers) return;
+
+    setQuestionsDialogOpen(false);
+
+    setViewQuestions([]);
+    setAnswers({});
+    setExistingSubmission(null);
+
+    setQuestionsError("");
+    setSubmissionError("");
+
+    setSelectedTaskTitle("");
+    setSelectedTaskId(null);
+  };
+
+  // Handle MCQ and text answers
+  const handleAnswerChange = (questionId, answer) => {
+    setAnswers((previousAnswers) => ({
+      ...previousAnswers,
+      [questionId]: answer,
+    }));
+  };
+
+  // Submit Assessment
+  const handleSubmitAnswers = async () => {
+    setSubmissionError("");
+
+    const unansweredQuestion = viewQuestions.find(
+      (question) => !answers[question._id]?.trim()
+    );
+
+    if (unansweredQuestion) {
+      setSubmissionError(
+        "Please answer all questions before submitting."
+      );
+      return;
+    }
+
+    const hasInvalidWeightage = viewQuestions.some(
+      (question) =>
+        typeof question.weightage !== "number" ||
+        question.weightage <= 0
+    );
+
+    if (hasInvalidWeightage) {
+      setSubmissionError(
+        "One or more questions do not have valid marks assigned. Please contact the admin."
+      );
+      return;
+    }
+
+    const formattedAnswers = viewQuestions.map((question) => ({
+      questionId: question._id,
+      answer: answers[question._id].trim(),
+    }));
+
+    try {
+      setSubmittingAnswers(true);
+
+      await API.post("/task-submissions", {
+        taskId: selectedTaskId,
+        answers: formattedAnswers,
+      });
+
+      // Retrieve the saved submission and evaluation
+      const response = await API.get(
+        `/task-submissions/${selectedTaskId}`
+      );
+
+      const savedSubmission =
+        response.data.submissions?.[0] || null;
+
+      setExistingSubmission(savedSubmission);
+
+      if (!savedSubmission) {
+        setSubmissionError(
+          "Your answers were submitted, but the result could not be loaded. Please refresh."
+        );
+      }
+    } catch (err) {
+      console.error("Submit assessment error:", err);
+
+      setSubmissionError(
+        err.response?.data?.message ||
+          "Failed to submit answers. Please try again."
+      );
+    } finally {
+      setSubmittingAnswers(false);
+    }
+  };
+
+  // Open Edit Task dialog
   const handleEditOpen = (task) => {
     setEditingId(task._id);
     setEditError("");
+
     dispatch(clearActionError());
     setSuccessMessage("");
 
@@ -235,7 +406,6 @@ function Dashboard() {
     setDialogType("edit");
   };
 
-  
   const handleEditClose = () => {
     if (updating) return;
 
@@ -246,6 +416,7 @@ function Dashboard() {
     setRemovedAttachments([]);
   };
 
+  // Update Task
   const handleUpdate = async (event) => {
     event.preventDefault();
 
@@ -259,6 +430,7 @@ function Dashboard() {
     try {
       setUpdating(true);
       setEditError("");
+
       dispatch(clearActionError());
       setSuccessMessage("");
 
@@ -274,13 +446,11 @@ function Dashboard() {
         }
       });
 
-     
       payload.append(
         "removeAttachmentIds",
         JSON.stringify(removedAttachments)
       );
 
-     
       selectedFiles.forEach((file) => {
         payload.append("attachments", file);
       });
@@ -296,6 +466,7 @@ function Dashboard() {
       setEditingId(null);
       setSelectedFiles([]);
       setRemovedAttachments([]);
+
       setSuccessMessage("Task updated successfully!");
     } catch (err) {
       dispatch(clearActionError());
@@ -310,7 +481,6 @@ function Dashboard() {
     }
   };
 
-  
   const pendingTasks = tasks.filter(
     (task) => task.status === "pending"
   ).length;
@@ -319,11 +489,8 @@ function Dashboard() {
     (task) => task.status === "completed"
   ).length;
 
-  
   const filteredTasks = tasks.filter((task) => {
-    if (activeFilter === "all") {
-      return true;
-    }
+    if (activeFilter === "all") return true;
 
     return task.status === activeFilter;
   });
@@ -362,7 +529,6 @@ function Dashboard() {
           </Alert>
         )}
 
-        
         {actionError && (
           <Alert
             severity="error"
@@ -373,7 +539,6 @@ function Dashboard() {
           </Alert>
         )}
 
-        
         {loading ? (
           <Box
             sx={{
@@ -388,7 +553,7 @@ function Dashboard() {
           <Alert severity="error">{error}</Alert>
         ) : (
           <>
-            
+            {/* Task Statistics */}
             <Box
               sx={{
                 display: "grid",
@@ -431,17 +596,27 @@ function Dashboard() {
               </Paper>
             </Box>
 
-           
+            {/* Task Header */}
             <Stack
               direction={{ xs: "column", sm: "row" }}
               justifyContent="space-between"
-              alignitems={{ xs: "stretch", sm: "center" }}
+              alignItems={{ xs: "stretch", sm: "center" }}
               spacing={2}
               sx={{ mb: 3, width: "100%" }}
             >
-              <Typography variant="h5" fontWeight="bold">
-                My Tasks
-              </Typography>
+              <Stack direction="row" alignItems="center" spacing={2}>
+                <Typography variant="h5" fontWeight="bold">
+                  My Tasks
+                </Typography>
+
+                <Button
+                  variant="outlined"
+                  onClick={() => dispatch(fetchTasks())}
+                  disabled={loading}
+                >
+                  {loading ? "Refreshing..." : "Refresh Tasks"}
+                </Button>
+              </Stack>
 
               <Stack direction="row" spacing={1} flexWrap="wrap">
                 <Button
@@ -467,7 +642,7 @@ function Dashboard() {
               </Stack>
             </Stack>
 
-        
+            {/* Task Filters */}
             <Stack
               direction="row"
               spacing={1}
@@ -500,7 +675,7 @@ function Dashboard() {
               </Button>
             </Stack>
 
-            
+            {/* Task List or Board */}
             {viewMode === "board" ? (
               <TaskBoard
                 tasks={tasks}
@@ -511,7 +686,6 @@ function Dashboard() {
               />
             ) : (
               <>
-               
                 {tasks.length === 0 ? (
                   <Paper sx={{ p: 4, textAlign: "center" }}>
                     <Typography color="text.secondary">
@@ -539,7 +713,6 @@ function Dashboard() {
                           gap: 2,
                         }}
                       >
-                        
                         <Box sx={{ minWidth: 0, flex: 1 }}>
                           <Typography variant="h6" fontWeight="bold">
                             {task.title}
@@ -554,7 +727,6 @@ function Dashboard() {
                             attachments={task.attachments}
                           />
 
-                          
                           {task.dueDate && (
                             <Typography
                               variant="body2"
@@ -565,7 +737,6 @@ function Dashboard() {
                             </Typography>
                           )}
 
-                          
                           {task.approvalStatus === "rejected" &&
                             task.rejectionReason && (
                               <Alert severity="error" sx={{ mt: 2 }}>
@@ -575,7 +746,6 @@ function Dashboard() {
                             )}
                         </Box>
 
-                       
                         <Stack
                           direction="row"
                           spacing={1}
@@ -615,7 +785,14 @@ function Dashboard() {
                             }
                           />
 
-                          {/* Edit */}
+                          <Button
+                            variant="outlined"
+                            onClick={() => handleViewQuestions(task)}
+                            disabled={deletingId === task._id}
+                          >
+                            View Questions
+                          </Button>
+
                           <Button
                             variant="outlined"
                             color="primary"
@@ -625,7 +802,6 @@ function Dashboard() {
                             Edit
                           </Button>
 
-                          {/* Delete */}
                           <Button
                             color="error"
                             variant="outlined"
@@ -646,6 +822,7 @@ function Dashboard() {
           </>
         )}
 
+        {/* Add Task Dialog */}
         <Dialog
           open={dialogType === "add"}
           onClose={handleClose}
@@ -708,7 +885,6 @@ function Dashboard() {
                   <MenuItem value="high">High</MenuItem>
                 </TextField>
 
-                
                 <Box>
                   <Typography
                     variant="body2"
@@ -732,6 +908,11 @@ function Dashboard() {
                   files={selectedFiles}
                   onChange={setSelectedFiles}
                 />
+
+                <QuestionManager
+                  questions={questions}
+                  setQuestions={setQuestions}
+                />
               </Stack>
             </DialogContent>
 
@@ -751,7 +932,7 @@ function Dashboard() {
           </Box>
         </Dialog>
 
-        
+        {/* Edit Task Dialog */}
         <Dialog
           open={dialogType === "edit"}
           onClose={handleEditClose}
@@ -814,7 +995,6 @@ function Dashboard() {
                   <MenuItem value="high">High</MenuItem>
                 </TextField>
 
-                {/* Due date */}
                 <Box>
                   <Typography
                     variant="body2"
@@ -834,7 +1014,6 @@ function Dashboard() {
                   />
                 </Box>
 
-                
                 {(() => {
                   const task = tasks.find(
                     (item) => item._id === editingId
@@ -894,8 +1073,261 @@ function Dashboard() {
             </DialogActions>
           </Box>
         </Dialog>
+
+        {/* User Assessment Dialog */}
+        <Dialog
+          open={questionsDialogOpen}
+          onClose={handleCloseQuestions}
+          fullWidth
+          maxWidth="sm"
+        >
+          <DialogTitle>
+            Assessment - {selectedTaskTitle}
+          </DialogTitle>
+
+          <DialogContent dividers>
+            {questionsLoading ? (
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "center",
+                  py: 4,
+                }}
+              >
+                <CircularProgress />
+              </Box>
+            ) : questionsError ? (
+              <Alert severity="error">{questionsError}</Alert>
+            ) : viewQuestions.length === 0 ? (
+              <Typography color="text.secondary" sx={{ py: 2 }}>
+                No questions have been added to this task.
+              </Typography>
+            ) : existingSubmission ? (
+              // Submitted Assessment Results
+              <Stack spacing={3}>
+                <Alert severity="success">
+                  Your answers have been submitted.
+                </Alert>
+
+                <Paper variant="outlined" sx={{ p: 2 }}>
+                  <Typography variant="h6">
+                    Assessment Result
+                  </Typography>
+
+                  <Typography
+                    variant="h4"
+                    fontWeight="bold"
+                    sx={{ mt: 1 }}
+                  >
+                    {existingSubmission.totalMarksObtained ?? 0} /{" "}
+                    {existingSubmission.totalMarks}
+                  </Typography>
+
+                  <Chip
+                    sx={{ mt: 1 }}
+                    label={
+                      existingSubmission.status === "evaluated"
+                        ? "Evaluation Complete"
+                        : "Evaluation Pending"
+                    }
+                    color={
+                      existingSubmission.status === "evaluated"
+                        ? "success"
+                        : "warning"
+                    }
+                  />
+                </Paper>
+
+                {existingSubmission.answers?.map((item, index) => {
+                  const question = item.question;
+
+                  return (
+                    <Box key={item._id}>
+                      <Typography fontWeight="bold">
+                        {index + 1}.{" "}
+                        {question?.question || "Question"}
+                      </Typography>
+
+                      <Typography sx={{ mt: 1 }}>
+                        Your answer: {item.answer}
+                      </Typography>
+
+                      {question?.questionType === "mcq" ? (
+                        <>
+                          <Typography
+                            color={
+                              item.isCorrect
+                                ? "success.main"
+                                : "error.main"
+                            }
+                            sx={{ mt: 1 }}
+                          >
+                            {item.isCorrect
+                              ? "Correct answer"
+                              : "Incorrect answer"}
+                          </Typography>
+
+                          <Typography color="success.main">
+                            Correct option: {question.correctAnswer}
+                          </Typography>
+
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                          >
+                            Marks: {item.marksObtained} /{" "}
+                            {item.maxMarks}
+                          </Typography>
+                        </>
+                      ) : (
+                        <>
+                          <Chip
+                            size="small"
+                            sx={{ mt: 1 }}
+                            label={
+                              item.evaluationStatus === "pending"
+                                ? "Awaiting Admin Evaluation"
+                                : "Evaluated"
+                            }
+                            color={
+                              item.evaluationStatus === "pending"
+                                ? "warning"
+                                : "success"
+                            }
+                          />
+
+                          {item.evaluationStatus === "evaluated" && (
+                            <Typography
+                              variant="body2"
+                              sx={{ mt: 1 }}
+                            >
+                              Marks: {item.marksObtained} /{" "}
+                              {item.maxMarks}
+                            </Typography>
+                          )}
+                        </>
+                      )}
+
+                      {index !==
+                        existingSubmission.answers.length - 1 && (
+                        <Divider sx={{ mt: 2 }} />
+                      )}
+                    </Box>
+                  );
+                })}
+              </Stack>
+            ) : (
+              // Assessment Form
+              <Stack spacing={3}>
+                <Alert severity="info">
+                  Answer all questions and submit your assessment.
+                </Alert>
+
+                {viewQuestions.map((item, index) => (
+                  <Box key={item._id}>
+                    <Typography fontWeight="bold" sx={{ mb: 1 }}>
+                      {index + 1}. {item.question}
+                    </Typography>
+
+                    <Chip
+                      size="small"
+                      label={
+                        item.questionType === "mcq"
+                          ? "Multiple Choice"
+                          : "Text Question"
+                      }
+                    />
+
+                    {typeof item.weightage === "number" && (
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ mt: 1 }}
+                      >
+                        Marks: {item.weightage}
+                      </Typography>
+                    )}
+
+                    {item.questionType === "mcq" ? (
+                      <RadioGroup
+                        value={answers[item._id] || ""}
+                        onChange={(event) =>
+                          handleAnswerChange(
+                            item._id,
+                            event.target.value
+                          )
+                        }
+                        sx={{ mt: 1 }}
+                      >
+                        {(item.options || []).map(
+                          (option, optionIndex) => (
+                            <FormControlLabel
+                              key={optionIndex}
+                              value={option}
+                              control={<Radio />}
+                              label={option}
+                            />
+                          )
+                        )}
+                      </RadioGroup>
+                    ) : (
+                      <TextField
+                        fullWidth
+                        multiline
+                        rows={3}
+                        placeholder="Write your answer here..."
+                        value={answers[item._id] || ""}
+                        onChange={(event) =>
+                          handleAnswerChange(
+                            item._id,
+                            event.target.value
+                          )
+                        }
+                        sx={{ mt: 2 }}
+                      />
+                    )}
+
+                    {index !== viewQuestions.length - 1 && (
+                      <Divider sx={{ mt: 2 }} />
+                    )}
+                  </Box>
+                ))}
+              </Stack>
+            )}
+
+            {submissionError && (
+              <Alert severity="error" sx={{ mt: 2 }}>
+                {submissionError}
+              </Alert>
+            )}
+          </DialogContent>
+
+          <DialogActions sx={{ p: 2 }}>
+            {!existingSubmission &&
+              !questionsLoading &&
+              viewQuestions.length > 0 && (
+                <Button
+                  variant="contained"
+                  onClick={handleSubmitAnswers}
+                  disabled={submittingAnswers}
+                >
+                  {submittingAnswers
+                    ? "Submitting..."
+                    : "Submit Assessment"}
+                </Button>
+              )}
+
+            <Button
+              onClick={handleCloseQuestions}
+              disabled={questionsLoading || submittingAnswers}
+            >
+              Close
+            </Button>
+          </DialogActions>
+        </Dialog>
       </Container>
     </Box>
   );
 }
+
 export default Dashboard;

@@ -1,0 +1,109 @@
+
+import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+
+export const assessmentApi = createApi({
+  reducerPath: "assessmentApi",
+
+  baseQuery: fetchBaseQuery({
+    baseUrl: "http://localhost:5000/api",
+
+    prepareHeaders: (headers) => {
+      const token = localStorage.getItem("token");
+
+      if (token) {
+        headers.set("Authorization", `Bearer ${token}`);
+      }
+
+      return headers;
+    },
+  }),
+
+  tagTypes: ["Assessment"],
+
+  endpoints: (builder) => ({
+    createAssessment: builder.mutation({
+      query: (data) => ({
+        url: "/assessments",
+        method: "POST",
+        body: data,
+      }),
+      invalidatesTags: ["Assessment"],
+    }),
+
+    addAssessmentQuestion: builder.mutation({
+  query: ({ assessmentId, ...questionData }) => ({
+    url: `/assessments/${assessmentId}/questions`,
+    method: "POST",
+    body: questionData,
+  }),
+  invalidatesTags: ["Assessment"],
+}),
+
+getAssessments: builder.query({
+  query: () => ({url: "/assessments",method: "GET",
+  }),
+  providesTags: ["Assessment"],
+}),
+
+    getAssessmentQuestions: builder.query({
+      query: (assessmentId) => `/assessments/${assessmentId}/questions`,
+      providesTags: ["Assessment"],
+    }),
+    updateAssessmentQuestion: builder.mutation({
+      query: ({ assessmentId, questionId, ...body }) => ({ url: `/assessments/${assessmentId}/questions/${questionId}`, method: "PATCH", body }),
+      invalidatesTags: ["Assessment"],
+    }),
+    deleteAssessmentQuestion: builder.mutation({
+      query: ({ assessmentId, questionId }) => ({ url: `/assessments/${assessmentId}/questions/${questionId}`, method: "DELETE" }),
+      invalidatesTags: ["Assessment"],
+    }),
+    updateAssessmentStatus: builder.mutation({
+      query: ({ assessmentId, status }) => ({ url: `/assessments/${assessmentId}/status`, method: "PATCH", body: { status } }),
+      invalidatesTags: ["Assessment"],
+    }),
+    deleteAssessment: builder.mutation({
+      query: (assessmentId) => ({ url: `/assessments/${assessmentId}`, method: "DELETE" }),
+      invalidatesTags: ["Assessment"],
+    }),
+    getAvailableAssessments: builder.query({
+      query: () => "/assessments/available",
+      providesTags: ["Assessment"],
+    }),
+    getMyAssessmentAttempts: builder.query({
+      query: () => "/assessments/my-attempts",
+      providesTags: ["Assessment"],
+    }),
+    startAssessmentAttempt: builder.mutation({
+      query: (assessmentId) => ({ url: `/assessments/${assessmentId}/attempts`, method: "POST" }),
+      invalidatesTags: ["Assessment"],
+    }),
+    getAttempt: builder.query({
+      query: (attemptId) => `/assessments/attempts/${attemptId}`,
+    }),
+    saveAttemptAnswer: builder.mutation({
+      query: ({ attemptId, questionId, answer }) => ({ url: `/assessments/attempts/${attemptId}/answers`, method: "PUT", body: { questionId, answer } }),
+    }),
+    submitAssessmentAttempt: builder.mutation({
+      query: (attemptId) => ({ url: `/assessments/attempts/${attemptId}/submit`, method: "POST" }),
+      invalidatesTags: ["Assessment"],
+    }),
+
+  }),
+});
+
+export const {
+  useCreateAssessmentMutation,
+   useAddAssessmentQuestionMutation,
+    useGetAssessmentsQuery,
+    useGetAssessmentQuestionsQuery,
+    useUpdateAssessmentQuestionMutation,
+    useDeleteAssessmentQuestionMutation,
+    useUpdateAssessmentStatusMutation,
+    useDeleteAssessmentMutation,
+    useGetAvailableAssessmentsQuery,
+    useGetMyAssessmentAttemptsQuery,
+    useStartAssessmentAttemptMutation,
+    useGetAttemptQuery,
+    useSaveAttemptAnswerMutation,
+    useSubmitAssessmentAttemptMutation,
+} = assessmentApi;

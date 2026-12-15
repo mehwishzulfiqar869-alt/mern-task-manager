@@ -16,6 +16,7 @@ import {
 import TaskBoard from "../components/TaskBoard";
 import AttachmentPicker from "../components/AttachmentPicker";
 import AttachmentList from "../components/AttachmentList";
+import StudentAssessments from "../components/StudentAssessments";
 import API from "../api/axios";
 
 import {
@@ -511,6 +512,7 @@ function Dashboard() {
       </AppBar>
 
       <Container maxWidth="lg" sx={{ py: 5 }}>
+        <StudentAssessments />
         <Typography variant="h4" fontWeight="bold" gutterBottom>
           Welcome to Your Dashboard!
         </Typography>

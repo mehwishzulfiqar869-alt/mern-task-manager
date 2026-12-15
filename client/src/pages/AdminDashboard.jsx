@@ -7,6 +7,8 @@ import AttachmentList from "../components/AttachmentList";
 import AddUserDialog from "../components/admin/AddUserDialog";
 import { useDispatch } from "react-redux";
 import { logout } from "../app/authSlice";
+import CreateAssessment from "../components/CreateAssessment";
+import AssessmentQuestionManager from "../components/AssessmentQuestionManager";
 
 import {
   AppBar,
@@ -68,13 +70,14 @@ function AdminDashboard() {
   const [questionsLoading, setQuestionsLoading] = useState(false);
   const [questionsError, setQuestionsError] = useState("");
 
-  // Submission review and evaluation states
 const [submissions, setSubmissions] = useState([]);
 const [selectedSubmission, setSelectedSubmission] = useState(null);
 const [marksInputs, setMarksInputs] = useState({});
 const [savingAnswerId, setSavingAnswerId] = useState(null);
 const [evaluationError, setEvaluationError] = useState("");
 const [evaluationSuccess, setEvaluationSuccess] = useState("");
+
+const [openAssessmentDialog, setOpenAssessmentDialog] = useState(false);
 
 
 
@@ -465,19 +468,42 @@ const handleEvaluateAnswer = async (answer) => {
                 variant="outlined"
                 onClick={() => setAddUserDialogOpen(true)}
               >
-                + Add User
+                 Add User
               </Button>
+              <Button
+                variant="contained"
+                color="success"
+                onClick={() => setOpenAssessmentDialog(true)}
+              >
+                Create Assessment
+              </Button>
+
+            <Dialog
+            open={openAssessmentDialog}
+            onClose={() => setOpenAssessmentDialog(false)}
+            fullWidth
+            maxWidth="sm"
+          >
+            <DialogTitle>Create Assessment</DialogTitle>
+
+            <DialogContent>
+              <CreateAssessment />
+            </DialogContent>
+          </Dialog>
+
 
               <Button
                 variant="contained"
                 onClick={() => setAssignDialogOpen(true)}
                 disabled={usersLoading || users.length === 0}
               >
-                + Assign Task
+                 Assign Task
               </Button>
             </Stack>
           </Box>
         </Box>
+
+            <AssessmentQuestionManager />
 
         {/* Statistics */}
         <Stack
@@ -930,7 +956,7 @@ const handleEvaluateAnswer = async (answer) => {
         </DialogActions>
       </Dialog>
 
-{/* View Questions and Evaluate Answers Dialog */}
+
 <Dialog
   open={questionsDialogOpen}
   onClose={handleCloseQuestions}
@@ -1177,7 +1203,6 @@ const handleEvaluateAnswer = async (answer) => {
                           </Box>
                         )}
 
-                        {/* Text Answer Evaluation */}
                         {!isMcq && (
                           <Box>
                             {submittedAnswer.evaluationStatus ===

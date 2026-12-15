@@ -8,6 +8,7 @@ import taskRoutes from "./routes/taskRoute.js";
 import adminRoute from "./routes/adminRoute.js";
 import questionRoutes from "./routes/questionRoute.js";
 import taskSubmissionRoutes from "./routes/taskSubmissionRoutes.js";
+import assessmentRoutes from "./routes/assessmentRoutes.js";
 
 dotenv.config();
 
@@ -15,9 +16,6 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
-
-
-
 
 app.get("/test", (req, res) => {
   res.status(200).send("Express is working!");
@@ -28,7 +26,8 @@ app.use("/api/auth", authRoute);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/admin", adminRoute);
 app.use("/api/questions", questionRoutes);
-app.use("/api/task-submissions" , taskSubmissionRoutes)
+app.use("/api/task-submissions" , taskSubmissionRoutes);
+app.use("/api/assessments", assessmentRoutes);
 
 app.use(async (error, req, res, _next) => {
   const { removeUploadedFiles } = await import("./utils/attachments.js");

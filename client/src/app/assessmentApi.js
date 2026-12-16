@@ -29,6 +29,20 @@ export const assessmentApi = createApi({
       }),
       invalidatesTags: ["Assessment"],
     }),
+    uploadAssessmentFile: builder.mutation({
+      query: ({ assessmentId, file }) => {
+        const body = new FormData(); body.append("file", file);
+        return { url: `/assessments/${assessmentId}/file`, method: "POST", body };
+      },
+      invalidatesTags: ["Assessment"],
+    }),
+    uploadAttemptSubmission: builder.mutation({
+      query: ({ attemptId, file }) => {
+        const body = new FormData(); body.append("file", file);
+        return { url: `/assessments/attempts/${attemptId}/file`, method: "POST", body };
+      },
+      invalidatesTags: ["Assessment"],
+    }),
 
     addAssessmentQuestion: builder.mutation({
   query: ({ assessmentId, ...questionData }) => ({
@@ -38,6 +52,14 @@ export const assessmentApi = createApi({
   }),
   invalidatesTags: ["Assessment"],
 }),
+    importMcqCsv: builder.mutation({
+      query: ({ assessmentId, file }) => {
+        const body = new FormData();
+        body.append("file", file);
+        return { url: `/assessments/${assessmentId}/questions/import-csv`, method: "POST", body };
+      },
+      invalidatesTags: ["Assessment"],
+    }),
 
 getAssessments: builder.query({
   query: () => ({url: "/assessments",method: "GET",
@@ -88,12 +110,40 @@ getAssessments: builder.query({
       invalidatesTags: ["Assessment"],
     }),
 
+
+getAttemptsForEvaluation: builder.query({
+  query: () => "/assessments/admin/attempts",
+  providesTags: ["Assessment"],
+}),
+
+getAttemptForEvaluation: builder.query({
+  query: (attemptId) =>
+    `/assessments/admin/attempts/${attemptId}`,
+  providesTags: ["Assessment"],
+}),
+
+evaluateAssessmentAttempt: builder.mutation({
+  query: ({ attemptId, evaluations }) => ({
+    url: `/assessments/admin/attempts/${attemptId}/evaluate`,
+    method: "PATCH",
+    body: { evaluations },
+  }),
+  invalidatesTags: ["Assessment"],
+}),
+evaluateFileAssessmentAttempt: builder.mutation({
+  query: ({ attemptId, marksObtained, feedback }) => ({ url: `/assessments/admin/attempts/${attemptId}/evaluate`, method: "PATCH", body: { marksObtained, feedback } }),
+  invalidatesTags: ["Assessment"],
+}),
+
   }),
 });
 
 export const {
   useCreateAssessmentMutation,
+  useUploadAssessmentFileMutation,
+  useUploadAttemptSubmissionMutation,
    useAddAssessmentQuestionMutation,
+    useImportMcqCsvMutation,
     useGetAssessmentsQuery,
     useGetAssessmentQuestionsQuery,
     useUpdateAssessmentQuestionMutation,
@@ -106,4 +156,8 @@ export const {
     useGetAttemptQuery,
     useSaveAttemptAnswerMutation,
     useSubmitAssessmentAttemptMutation,
+    useGetAttemptsForEvaluationQuery,
+    useGetAttemptForEvaluationQuery,
+    useEvaluateAssessmentAttemptMutation,
+    useEvaluateFileAssessmentAttemptMutation,
 } = assessmentApi;

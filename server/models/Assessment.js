@@ -26,6 +26,7 @@ const assessmentSchema = new mongoose.Schema(
     required: true,
     default: 1,
     min: 1,
+    validate: { validator: Number.isInteger, message: "Maximum attempts must be a whole number." },
     },
 
     totalMarks: {
@@ -44,6 +45,12 @@ const assessmentSchema = new mongoose.Schema(
       type: String,
       enum: ["draft", "published", "closed"],
       default: "draft",
+    },
+    assessmentFile: {
+      originalName: { type: String, default: "" },
+      filename: { type: String, default: "" },
+      mimetype: { type: String, default: "" },
+      size: { type: Number, default: 0 },
     },
   },
   {

@@ -16,13 +16,13 @@ const CreateAssessment = () => {
   const [formData, setFormData] = useState({
     title: "",
     instructions: "",
-    duration: "",
+    duration: "30",
+    maxAttempts: "1",
+    totalMarks: "0",
   });
-
   const [success, setSuccess] = useState("");
 
-  const [createAssessment, { isLoading, error }] =
-    useCreateAssessmentMutation();
+  const [createAssessment, { isLoading, error }] =useCreateAssessmentMutation();
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -41,6 +41,8 @@ const CreateAssessment = () => {
       await createAssessment({
         ...formData,
         duration: Number(formData.duration),
+        maxAttempts: Number(formData.maxAttempts),
+        totalMarks: Number(formData.totalMarks),
       }).unwrap();
 
       setSuccess("Assessment created successfully!");
@@ -48,7 +50,9 @@ const CreateAssessment = () => {
       setFormData({
         title: "",
         instructions: "",
-        duration: "",
+        duration: "30",
+        maxAttempts: "1",
+        totalMarks: "0",
       });
     } catch (err) {
       console.error("Assessment creation failed:", err);
@@ -85,6 +89,8 @@ const CreateAssessment = () => {
           sx={{ mb: 2 }}
         />
 
+        <TextField fullWidth label="Maximum attempts per user" name="maxAttempts" type="number" value={formData.maxAttempts} onChange={handleChange} required inputProps={{ min: 1, step: 1 }} sx={{ mb: 2 }} />
+        <TextField fullWidth label="Total marks" name="totalMarks" type="number" value={formData.totalMarks} onChange={handleChange} required inputProps={{ min: 0, step: 0.5 }} sx={{ mb: 2 }} />
         <TextField
           fullWidth
           label="Instructions"

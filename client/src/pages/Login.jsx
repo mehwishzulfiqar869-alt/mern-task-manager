@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 
 import { loginUser } from "../app/authSlice";
+import { assessmentApi } from "../app/assessmentApi";
 
 import {
   Container,
@@ -82,6 +83,10 @@ function Login() {
           password: formData.password,
         })
       ).unwrap();
+
+      // RTK Query caches authenticated results by endpoint arguments. Clear
+      // those entries when the authenticated identity changes.
+      dispatch(assessmentApi.util.resetApiState());
 
       if (response.user.role === "admin") {
         navigate("/admin");

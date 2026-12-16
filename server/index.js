@@ -31,12 +31,12 @@ app.use("/api/assessments", assessmentRoutes);
 
 app.use(async (error, req, res, _next) => {
   const { removeUploadedFiles } = await import("./utils/attachments.js");
-  await removeUploadedFiles(req.files);
+  await removeUploadedFiles([...(req.files || []), ...(req.file ? [req.file] : [])]);
   if (error instanceof Error && error.name === "MulterError") {
     const message = error.code === "LIMIT_FILE_SIZE"
       ? "Each attachment must be 5 MB or smaller."
       : error.code === "LIMIT_FILE_COUNT" || error.code === "LIMIT_UNEXPECTED_FILE"
-        ? "A task can have at most 5 attachments."
+        ? "The upload contains too many files."
         : error.message;
     return res.status(400).json({ message });
   }

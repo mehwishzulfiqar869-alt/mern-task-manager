@@ -1,53 +1,74 @@
 
 import mongoose from "mongoose";
+const assessmentAnswerSchema = new mongoose.Schema(
+  {
+    attempt: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "AssessmentAttempt",
+      required: true,
+    },
 
-const answerSchema = new mongoose.Schema({
-  question: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "AssessmentQuestion",
-    required: true,
-  },
+    question: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "AssessmentQuestion",
+      required: true,
+    },
 
-  answer: {
-    type: String,
-    trim: true,
-    default: "",
-  },
+    answer: {
+      type: String,
+      trim: true,
+      default: "",
+    },
 
-  maxMarks: {
-    type: Number,
-    required: true,
-    min: 0,
-  },
+    maxMarks: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
 
-  marksObtained: {
-    type: Number,
-    default: null,
-    min: 0,
-  },
+    marksObtained: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
 
-  isCorrect: {
-    type: Boolean,
-    default: null,
-  },
+    isCorrect: {
+      type: Boolean,
+      default: null,
+    },
 
-  evaluationStatus: {
-    type: String,
-    enum: ["pending", "auto-graded", "evaluated"],
-    default: "pending",
-  },
+    evaluationStatus: {
+      type: String,
+      enum: ["pending", "auto-graded", "evaluated"],
+      default: "pending",
+    },
 
-  evaluatedBy: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
-    default: null,
-  },
+    evaluatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
 
-  evaluatedAt: {
-    type: Date,
-    default: null,
+    evaluatedAt: {
+      type: Date,
+      default: null,
+    },
   },
-});
+  {
+    timestamps: true,
+  }
+);
+
+assessmentAnswerSchema.index(
+  { attempt: 1, question: 1 },
+  { unique: true }
+);
+
+export const AssessmentAnswer = mongoose.model(
+  "AssessmentAnswer",
+  assessmentAnswerSchema
+);
+
 
 const assessmentAttemptSchema = new mongoose.Schema(
   {
@@ -67,11 +88,6 @@ const assessmentAttemptSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 1,
-    },
-
-    answers: {
-      type: [answerSchema],
-      default: [],
     },
 
     totalMarks: {
@@ -103,21 +119,35 @@ const assessmentAttemptSchema = new mongoose.Schema(
       default: Date.now,
     },
 
+    deadlineAt: {
+      type: Date,
+      required: true,
+    },
+
     submittedAt: {
       type: Date,
       default: null,
     },
+    submissionFile: {
+      originalName: { type: String, default: "" },
+      filename: { type: String, default: "" },
+      mimetype: { type: String, default: "" },
+      size: { type: Number, default: 0 },
+      uploadedAt: { type: Date, default: null },
+    },
+    feedback: { type: String, default: "" },
+    evaluatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    evaluatedAt: { type: Date, default: null },
   },
   {
     timestamps: true,
   }
 );
 
-assessmentAttemptSchema.index({
-  assessment: 1,
-  user: 1,
-  attemptNumber: 1,
-});
+assessmentAttemptSchema.index(
+  { assessment: 1, user: 1, attemptNumber: 1 },
+  { unique: true }
+);
 
 const AssessmentAttempt = mongoose.model(
   "AssessmentAttempt",

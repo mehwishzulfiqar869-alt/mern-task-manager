@@ -1,6 +1,104 @@
 import Assessment from "../models/Assessment.js";
 import AssessmentQuestion from "../models/AssessmentQuestion.js";
 
+const parseCsv = (source) => {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+  const input = source.replace(/^\uFEFF/, "");
+
+  for (let index = 0; index < input.length; index += 1) {
+    const character = input[index];
+    if (quoted) {
+      if (character === '"' && input[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else if (character === '"') {
+        quoted = false;
+      } else {
+        cell += character;
+      }
+    } else if (character === '"' && cell.length === 0) {
+      quoted = true;
+    } else if (character === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (character === "\n" || character === "\r") {
+      if (character === "\r" && input[index + 1] === "\n") index += 1;
+      row.push(cell);
+      if (row.some((value) => value.trim() !== "")) rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += character;
+    }
+  }
+
+  if (quoted) throw new Error("CSV contains an unclosed quoted value.");
+  row.push(cell);
+  if (row.some((value) => value.trim() !== "")) rows.push(row);
+  return rows;
+};
+
+export const importMcqCsv = async (req, res) => {
+  try {
+    const assessment = await Assessment.findById(req.params.assessmentId);
+    if (!assessment) return res.status(404).json({ message: "Assessment not found." });
+    if (assessment.status !== "draft") return res.status(400).json({ message: "Questions can only be imported while the assessment is a draft." });
+    if (!req.file) return res.status(400).json({ message: "Choose a CSV file." });
+
+    const rows = parseCsv(req.file.buffer.toString("utf8"));
+    if (rows.length < 2) return res.status(400).json({ message: "The CSV must contain a header and at least one question." });
+    const headers = rows[0].map((value) => value.trim().toLowerCase());
+    const optionHeaders = headers
+      .filter((header) => /^option\d+$/.test(header))
+      .sort((first, second) => Number(first.slice(6)) - Number(second.slice(6)));
+    const required = ["question", "correctanswer", "weightage"];
+    if (required.some((header) => !headers.includes(header)) || !headers.includes("option1") || !headers.includes("option2") || optionHeaders.length < 2 || new Set(headers).size !== headers.length) {
+      return res.status(400).json({ message: "CSV headers must include question, option1, option2, correctAnswer, and weightage. Additional option columns are allowed." });
+    }
+    if (headers.some((header) => !required.includes(header) && !optionHeaders.includes(header))) {
+      return res.status(400).json({ message: "CSV contains an unsupported column. Use question, option1..optionN, correctAnswer, and weightage." });
+    }
+    if (rows.length - 1 > 500) return res.status(400).json({ message: "A CSV can contain at most 500 questions." });
+
+    const column = Object.fromEntries(headers.map((header, index) => [header, index]));
+    const questions = [];
+    for (const [rowIndex, values] of rows.slice(1).entries()) {
+      const line = rowIndex + 2;
+      const question = (values[column.question] || "").trim();
+      const options = optionHeaders.map((header) => (values[column[header]] || "").trim()).filter(Boolean);
+      const correctAnswer = (values[column.correctanswer] || "").trim();
+      const weightage = Number((values[column.weightage] || "").trim());
+      if (values.length !== headers.length || !question || options.length < 2 || new Set(options).size !== options.length || !options.includes(correctAnswer) || !Number.isFinite(weightage) || weightage <= 0) {
+        return res.status(400).json({ message: `Invalid MCQ data on CSV row ${line}. Check the question, unique options, correctAnswer, and positive weightage.` });
+      }
+      questions.push({ question, options, correctAnswer, weightage });
+    }
+
+    const nextOrder = await AssessmentQuestion.countDocuments({ assessment: assessment._id });
+    await AssessmentQuestion.insertMany(questions.map((item, index) => ({
+      assessment: assessment._id,
+      question: item.question,
+      questionType: "mcq",
+      options: item.options,
+      correctAnswer: item.correctAnswer,
+      weightage: item.weightage,
+      order: nextOrder + index + 1,
+    })));
+
+    assessment.totalMarks = await AssessmentQuestion.aggregate([
+      { $match: { assessment: assessment._id } },
+      { $group: { _id: null, total: { $sum: "$weightage" } } },
+    ]).then((result) => result[0]?.total || 0);
+    await assessment.save();
+    return res.status(201).json({ message: `${questions.length} MCQ(s) imported successfully.`, importedCount: questions.length, totalMarks: assessment.totalMarks });
+  } catch (error) {
+    return res.status(400).json({ message: error.message || "Could not import the CSV file." });
+  }
+};
+
 export const addAssessmentQuestion = async (req, res) => {
   try {
     const { assessmentId } = req.params;

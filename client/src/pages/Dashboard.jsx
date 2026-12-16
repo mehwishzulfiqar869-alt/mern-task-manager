@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { logout } from "../app/authSlice";
+import { assessmentApi } from "../app/assessmentApi";
 import QuestionManager from "../components/Questions.jsx/QuestionManager";
 
 import {
@@ -128,6 +129,7 @@ function Dashboard() {
   };
 
   const handleLogout = () => {
+    dispatch(assessmentApi.util.resetApiState());
     dispatch(logout());
     navigate("/login");
   };

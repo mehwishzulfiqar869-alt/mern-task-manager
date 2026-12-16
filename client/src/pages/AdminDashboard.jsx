@@ -7,8 +7,10 @@ import AttachmentList from "../components/AttachmentList";
 import AddUserDialog from "../components/admin/AddUserDialog";
 import { useDispatch } from "react-redux";
 import { logout } from "../app/authSlice";
+import { assessmentApi } from "../app/assessmentApi";
 import CreateAssessment from "../components/CreateAssessment";
 import AssessmentQuestionManager from "../components/AssessmentQuestionManager";
+import AdminAssessmentEvaluation from "../components/AdminAssessmentEvaluation";
 
 import {
   AppBar,
@@ -63,23 +65,23 @@ function AdminDashboard() {
   const [selectedTask, setSelectedTask] = useState(null);
   const [rejectionReason, setRejectionReason] = useState("");
 
-
   const [questionsDialogOpen, setQuestionsDialogOpen] = useState(false);
   const [viewQuestions, setViewQuestions] = useState([]);
   const [selectedTaskTitle, setSelectedTaskTitle] = useState("");
   const [questionsLoading, setQuestionsLoading] = useState(false);
   const [questionsError, setQuestionsError] = useState("");
 
-const [submissions, setSubmissions] = useState([]);
-const [selectedSubmission, setSelectedSubmission] = useState(null);
-const [marksInputs, setMarksInputs] = useState({});
-const [savingAnswerId, setSavingAnswerId] = useState(null);
-const [evaluationError, setEvaluationError] = useState("");
-const [evaluationSuccess, setEvaluationSuccess] = useState("");
+  const [submissions, setSubmissions] = useState([]);
+  const [selectedSubmission, setSelectedSubmission] = useState(null);
+  const [marksInputs, setMarksInputs] = useState({});
+  const [savingAnswerId, setSavingAnswerId] = useState(null);
+  const [evaluationError, setEvaluationError] = useState("");
+  const [evaluationSuccess, setEvaluationSuccess] = useState("");
 
-const [openAssessmentDialog, setOpenAssessmentDialog] = useState(false);
+  const [openAssessmentDialog, setOpenAssessmentDialog] = useState(false);
 
-
+  
+  const [openEvaluationDialog, setOpenEvaluationDialog] = useState(false);
 
   const currentUserId = (() => {
     try {
@@ -148,124 +150,123 @@ const [openAssessmentDialog, setOpenAssessmentDialog] = useState(false);
   }, []);
 
   const handleViewQuestions = async (task) => {
-  setSelectedTaskTitle(task.title);
-  setViewQuestions([]);
-  setSubmissions([]);
-  setSelectedSubmission(null);
-  setMarksInputs({});
-  setQuestionsError("");
-  setEvaluationError("");
-  setEvaluationSuccess("");
-  setQuestionsDialogOpen(true);
+    setSelectedTaskTitle(task.title);
+    setViewQuestions([]);
+    setSubmissions([]);
+    setSelectedSubmission(null);
+    setMarksInputs({});
+    setQuestionsError("");
+    setEvaluationError("");
+    setEvaluationSuccess("");
+    setQuestionsDialogOpen(true);
 
-  try {
-    setQuestionsLoading(true);
+    try {
+      setQuestionsLoading(true);
 
-    const [questionsResponse, submissionsResponse] = await Promise.all([
-      API.get(`/questions/task/${task._id}`),
-      API.get(`/task-submissions/${task._id}`),
-    ]);
+      const [questionsResponse, submissionsResponse] = await Promise.all([
+        API.get(`/questions/task/${task._id}`),
+        API.get(`/task-submissions/${task._id}`),
+      ]);
 
-    setViewQuestions(questionsResponse.data.questions || []);
+      setViewQuestions(questionsResponse.data.questions || []);
 
-    const fetchedSubmissions = submissionsResponse.data.submissions || [];
+      const fetchedSubmissions = submissionsResponse.data.submissions || [];
 
-    setSubmissions(fetchedSubmissions);
+      setSubmissions(fetchedSubmissions);
 
-    if (fetchedSubmissions.length > 0) {
-      setSelectedSubmission(fetchedSubmissions[0]);
+      if (fetchedSubmissions.length > 0) {
+        setSelectedSubmission(fetchedSubmissions[0]);
+      }
+    } catch (err) {
+      setQuestionsError(
+        err.response?.data?.message ||
+          "Failed to load questions or submissions."
+      );
+    } finally {
+      setQuestionsLoading(false);
     }
-  } catch (err) {
-    setQuestionsError(
-      err.response?.data?.message ||
-        "Failed to load questions or submissions."
-    );
-  } finally {
-    setQuestionsLoading(false);
-  }
-};
+  };
 
-const handleCloseQuestions = () => {
-  if (questionsLoading || savingAnswerId !== null) return;
+  const handleCloseQuestions = () => {
+    if (questionsLoading || savingAnswerId !== null) return;
 
-  setQuestionsDialogOpen(false);
-  setViewQuestions([]);
-  setSubmissions([]);
-  setSelectedSubmission(null);
-  setMarksInputs({});
-  setQuestionsError("");
-  setEvaluationError("");
-  setEvaluationSuccess("");
-  setSelectedTaskTitle("");
-};
+    setQuestionsDialogOpen(false);
+    setViewQuestions([]);
+    setSubmissions([]);
+    setSelectedSubmission(null);
+    setMarksInputs({});
+    setQuestionsError("");
+    setEvaluationError("");
+    setEvaluationSuccess("");
+    setSelectedTaskTitle("");
+  };
 
-const handleEvaluateAnswer = async (answer) => {
-  const enteredMarks = marksInputs[answer._id];
+  const handleEvaluateAnswer = async (answer) => {
+    const enteredMarks = marksInputs[answer._id];
 
-  if (enteredMarks === undefined || enteredMarks === "") {
-    setEvaluationError("Please enter marks before saving.");
-    return;
-  }
+    if (enteredMarks === undefined || enteredMarks === "") {
+      setEvaluationError("Please enter marks before saving.");
+      return;
+    }
 
-  const marksObtained = Number(enteredMarks);
+    const marksObtained = Number(enteredMarks);
 
-  if (
-    !Number.isFinite(marksObtained) ||
-    marksObtained < 0 ||
-    marksObtained > answer.maxMarks
-  ) {
-    setEvaluationError(
-      `Marks must be between 0 and ${answer.maxMarks}.`
-    );
-    return;
-  }
+    if (
+      !Number.isFinite(marksObtained) ||
+      marksObtained < 0 ||
+      marksObtained > answer.maxMarks
+    ) {
+      setEvaluationError(
+        `Marks must be between 0 and ${answer.maxMarks}.`
+      );
+      return;
+    }
 
-  if (!selectedSubmission) {
-    setEvaluationError("Please select a submission.");
-    return;
-  }
+    if (!selectedSubmission) {
+      setEvaluationError("Please select a submission.");
+      return;
+    }
 
-  setEvaluationError("");
-  setEvaluationSuccess("");
-  setSavingAnswerId(answer._id);
+    setEvaluationError("");
+    setEvaluationSuccess("");
+    setSavingAnswerId(answer._id);
 
-  try {
-    const response = await API.patch("/task-submissions/evaluate", {
-      submissionId: selectedSubmission._id,
-      answerId: answer._id,
-      marksObtained,
-    });
+    try {
+      const response = await API.patch("/task-submissions/evaluate", {
+        submissionId: selectedSubmission._id,
+        answerId: answer._id,
+        marksObtained,
+      });
 
-    const updatedSubmission = response.data.submission;
+      const updatedSubmission = response.data.submission;
 
-    setSelectedSubmission(updatedSubmission);
+      setSelectedSubmission(updatedSubmission);
 
-    setSubmissions((previous) =>
-      previous.map((submission) =>
-        submission._id === updatedSubmission._id
-          ? updatedSubmission
-          : submission
-      )
-    );
+      setSubmissions((previous) =>
+        previous.map((submission) =>
+          submission._id === updatedSubmission._id
+            ? updatedSubmission
+            : submission
+        )
+      );
 
-    setMarksInputs((previous) => ({
-      ...previous,
-      [answer._id]: "",
-    }));
+      setMarksInputs((previous) => ({
+        ...previous,
+        [answer._id]: "",
+      }));
 
-    setEvaluationSuccess(
-      response.data.message || "Answer evaluated successfully."
-    );
-  } catch (err) {
-    setEvaluationError(
-      err.response?.data?.message ||
-        "Failed to evaluate this answer."
-    );
-  } finally {
-    setSavingAnswerId(null);
-  }
-};
-
+      setEvaluationSuccess(
+        response.data.message || "Answer evaluated successfully."
+      );
+    } catch (err) {
+      setEvaluationError(
+        err.response?.data?.message ||
+          "Failed to evaluate this answer."
+      );
+    } finally {
+      setSavingAnswerId(null);
+    }
+  };
 
   const handleRoleChange = async (user) => {
     const newRole = user.role === "admin" ? "user" : "admin";
@@ -400,6 +401,7 @@ const handleEvaluateAnswer = async (answer) => {
   };
 
   const handleLogout = () => {
+    dispatch(assessmentApi.util.resetApiState());
     dispatch(logout());
     navigate("/login");
   };
@@ -468,44 +470,52 @@ const handleEvaluateAnswer = async (answer) => {
                 variant="outlined"
                 onClick={() => setAddUserDialogOpen(true)}
               >
-                 Add User
+                Add User
               </Button>
+
               <Button
                 variant="contained"
-                color="success"
+        
                 onClick={() => setOpenAssessmentDialog(true)}
               >
                 Create Assessment
               </Button>
 
-            <Dialog
-            open={openAssessmentDialog}
-            onClose={() => setOpenAssessmentDialog(false)}
-            fullWidth
-            maxWidth="sm"
-          >
-            <DialogTitle>Create Assessment</DialogTitle>
+           
+              <Button
+                variant="contained"
+                onClick={() => setOpenEvaluationDialog(true)}
+              >
+                Assessment Evaluation
+              </Button>
 
-            <DialogContent>
-              <CreateAssessment />
-            </DialogContent>
-          </Dialog>
+              <Dialog
+                open={openAssessmentDialog}
+                onClose={() => setOpenAssessmentDialog(false)}
+                fullWidth
+                maxWidth="sm"
+              >
+                <DialogTitle>Create Assessment</DialogTitle>
 
+                <DialogContent>
+                  <CreateAssessment />
+                </DialogContent>
+              </Dialog>
 
               <Button
                 variant="contained"
                 onClick={() => setAssignDialogOpen(true)}
                 disabled={usersLoading || users.length === 0}
               >
-                 Assign Task
+                Assign Task
               </Button>
             </Stack>
           </Box>
         </Box>
 
-            <AssessmentQuestionManager />
+        <AssessmentQuestionManager />
 
-        {/* Statistics */}
+        
         <Stack
           direction={{ xs: "column", sm: "row" }}
           spacing={2}
@@ -831,7 +841,6 @@ const handleEvaluateAnswer = async (answer) => {
         </Box>
       </Container>
 
-     
       <AssignTaskDialog
         open={assignDialogOpen}
         onClose={() => setAssignDialogOpen(false)}
@@ -845,6 +854,26 @@ const handleEvaluateAnswer = async (answer) => {
         onClose={() => setAddUserDialogOpen(false)}
         onAdded={handleUserAdded}
       />
+
+      {/* NEW: Assessment Evaluation Dialog */}
+      <Dialog
+        open={openEvaluationDialog}
+        onClose={() => setOpenEvaluationDialog(false)}
+        fullWidth
+        maxWidth="xl"
+      >
+        <DialogTitle>Assessment Evaluation</DialogTitle>
+
+        <DialogContent dividers>
+          <AdminAssessmentEvaluation />
+        </DialogContent>
+
+        <DialogActions>
+          <Button onClick={() => setOpenEvaluationDialog(false)}>
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Approve Task Dialog */}
       <Dialog
@@ -956,358 +985,357 @@ const handleEvaluateAnswer = async (answer) => {
         </DialogActions>
       </Dialog>
 
+      <Dialog
+        open={questionsDialogOpen}
+        onClose={handleCloseQuestions}
+        fullWidth
+        maxWidth="md"
+      >
+        <DialogTitle>
+          Review Answers - {selectedTaskTitle}
+        </DialogTitle>
 
-<Dialog
-  open={questionsDialogOpen}
-  onClose={handleCloseQuestions}
-  fullWidth
-  maxWidth="md"
->
-  <DialogTitle>
-    Review Answers - {selectedTaskTitle}
-  </DialogTitle>
+        <DialogContent dividers>
+          {questionsLoading ? (
+            <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+              <CircularProgress />
+            </Box>
+          ) : questionsError ? (
+            <Alert severity="error">{questionsError}</Alert>
+          ) : (
+            <>
+              {evaluationError && (
+                <Alert severity="error" sx={{ mb: 2 }}>
+                  {evaluationError}
+                </Alert>
+              )}
 
-  <DialogContent dividers>
-    {questionsLoading ? (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-        <CircularProgress />
-      </Box>
-    ) : questionsError ? (
-      <Alert severity="error">{questionsError}</Alert>
-    ) : (
-      <>
-        {evaluationError && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {evaluationError}
-          </Alert>
-        )}
+              {evaluationSuccess && (
+                <Alert severity="success" sx={{ mb: 2 }}>
+                  {evaluationSuccess}
+                </Alert>
+              )}
 
-        {evaluationSuccess && (
-          <Alert severity="success" sx={{ mb: 2 }}>
-            {evaluationSuccess}
-          </Alert>
-        )}
+              {viewQuestions.length === 0 ? (
+                <Typography color="text.secondary">
+                  No questions have been added to this task.
+                </Typography>
+              ) : (
+                <>
+                  {/* Submission Selection */}
+                  <Typography variant="h6" fontWeight="bold" sx={{ mb: 1 }}>
+                    Student Submissions
+                  </Typography>
 
-        {viewQuestions.length === 0 ? (
-          <Typography color="text.secondary">
-            No questions have been added to this task.
-          </Typography>
-        ) : (
-          <>
-            {/* Submission Selection */}
-            <Typography variant="h6" fontWeight="bold" sx={{ mb: 1 }}>
-              Student Submissions
-            </Typography>
+                  {submissions.length === 0 ? (
+                    <Alert severity="info" sx={{ mb: 3 }}>
+                      No user has submitted answers for this task yet.
+                    </Alert>
+                  ) : (
+                    <>
+                      <Select
+                        fullWidth
+                        value={selectedSubmission?._id || ""}
+                        onChange={(e) => {
+                          const submission = submissions.find(
+                            (item) => item._id === e.target.value
+                          );
 
-            {submissions.length === 0 ? (
-              <Alert severity="info" sx={{ mb: 3 }}>
-                No user has submitted answers for this task yet.
-              </Alert>
-            ) : (
-              <>
-                <Select
-                  fullWidth
-                  value={selectedSubmission?._id || ""}
-                  onChange={(e) => {
-                    const submission = submissions.find(
-                      (item) => item._id === e.target.value
-                    );
-
-                    setSelectedSubmission(submission || null);
-                    setMarksInputs({});
-                    setEvaluationError("");
-                    setEvaluationSuccess("");
-                  }}
-                  sx={{ mb: 2 }}
-                >
-                  {submissions.map((submission) => (
-                    <MenuItem
-                      key={submission._id}
-                      value={submission._id}
-                    >
-                      {submission.user?.name || "Unknown User"} (
-                      {submission.user?.email || "No email"})
-                    </MenuItem>
-                  ))}
-                </Select>
-
-                {selectedSubmission && (
-                  <Paper
-                    variant="outlined"
-                    sx={{ p: 2, mb: 3 }}
-                  >
-                    <Typography fontWeight="bold">
-                      Student: {selectedSubmission.user?.name || "Unknown"}
-                    </Typography>
-
-                    <Typography variant="body2" color="text.secondary">
-                      {selectedSubmission.user?.email || ""}
-                    </Typography>
-
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      alignItems="center"
-                      sx={{ mt: 1 }}
-                    >
-                      <Chip
-                        size="small"
-                        label={selectedSubmission.status}
-                        color={
-                          selectedSubmission.status === "evaluated"
-                            ? "success"
-                            : "warning"
-                        }
-                      />
-
-                      <Typography variant="body2" fontWeight="bold">
-                        Score:{" "}
-                        {selectedSubmission.totalMarksObtained ?? 0} /{" "}
-                        {selectedSubmission.totalMarks ?? 0}
-                      </Typography>
-                    </Stack>
-                  </Paper>
-                )}
-              </>
-            )}
-
-            {/* Questions and Answers */}
-            <Divider sx={{ mb: 2 }} />
-
-            <Typography variant="h6" fontWeight="bold" sx={{ mb: 2 }}>
-              Questions and Evaluation
-            </Typography>
-
-            <Stack spacing={3}>
-              {viewQuestions.map((item, index) => {
-                const submittedAnswer =
-                  selectedSubmission?.answers?.find((answer) => {
-                    const questionId =
-                      answer.question?._id || answer.question;
-
-                    return String(questionId) === String(item._id);
-                  });
-
-                const isMcq = item.questionType === "mcq";
-
-                return (
-                  <Paper
-                    key={item._id}
-                    variant="outlined"
-                    sx={{ p: 2 }}
-                  >
-                    <Stack
-                      direction="row"
-                      justifyContent="space-between"
-                      alignItems="center"
-                      flexWrap="wrap"
-                      gap={1}
-                    >
-                      <Typography fontWeight="bold">
-                        {index + 1}. {item.question}
-                      </Typography>
-
-                      <Chip
-                        size="small"
-                        label={isMcq ? "MCQ" : "Text Question"}
-                      />
-                    </Stack>
-
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ mt: 1, mb: 2 }}
-                    >
-                      Maximum Marks:{" "}
-                      {submittedAnswer?.maxMarks ??
-                        item.weightage ??
-                        "Not assigned"}
-                    </Typography>
-
-                    {/* MCQ Options */}
-                    {isMcq && (
-                      <Stack spacing={0.5} sx={{ mb: 2 }}>
-                        {(item.options || []).map((option, optionIndex) => (
-                          <Typography
-                            key={optionIndex}
-                            variant="body2"
-                            color="text.secondary"
+                          setSelectedSubmission(submission || null);
+                          setMarksInputs({});
+                          setEvaluationError("");
+                          setEvaluationSuccess("");
+                        }}
+                        sx={{ mb: 2 }}
+                      >
+                        {submissions.map((submission) => (
+                          <MenuItem
+                            key={submission._id}
+                            value={submission._id}
                           >
-                            {String.fromCharCode(65 + optionIndex)}. {option}
-                          </Typography>
+                            {submission.user?.name || "Unknown User"} (
+                            {submission.user?.email || "No email"})
+                          </MenuItem>
                         ))}
-                      </Stack>
-                    )}
+                      </Select>
 
-                    {!selectedSubmission ? (
-                      <Alert severity="info">
-                        No submission selected.
-                      </Alert>
-                    ) : !submittedAnswer ? (
-                      <Alert severity="warning">
-                        The user has not submitted an answer to this question.
-                      </Alert>
-                    ) : (
-                      <>
-                        <Divider sx={{ my: 2 }} />
-
-                        <Typography fontWeight="bold" sx={{ mb: 1 }}>
-                          Student's Answer
-                        </Typography>
-
+                      {selectedSubmission && (
                         <Paper
                           variant="outlined"
-                          sx={{
-                            p: 2,
-                            backgroundColor: "action.hover",
-                            mb: 2,
-                          }}
+                          sx={{ p: 2, mb: 3 }}
                         >
-                          <Typography sx={{ whiteSpace: "pre-wrap" }}>
-                            {submittedAnswer.answer}
+                          <Typography fontWeight="bold">
+                            Student: {selectedSubmission.user?.name || "Unknown"}
                           </Typography>
-                        </Paper>
 
-                        {/* MCQ Automatic Evaluation */}
-                        {isMcq && (
-                          <Box>
+                          <Typography variant="body2" color="text.secondary">
+                            {selectedSubmission.user?.email || ""}
+                          </Typography>
+
+                          <Stack
+                            direction="row"
+                            spacing={1}
+                            alignItems="center"
+                            sx={{ mt: 1 }}
+                          >
                             <Chip
-                              label={
-                                submittedAnswer.isCorrect
-                                  ? "Correct Answer"
-                                  : "Incorrect Answer"
-                              }
+                              size="small"
+                              label={selectedSubmission.status}
                               color={
-                                submittedAnswer.isCorrect
+                                selectedSubmission.status === "evaluated"
                                   ? "success"
-                                  : "error"
+                                  : "warning"
                               }
-                              sx={{ mb: 1 }}
                             />
 
-                            <Typography variant="body2">
-                              Correct Option:{" "}
-                              <strong>
-                                {submittedAnswer.question?.correctAnswer ||
-                                  "Not available"}
-                              </strong>
+                            <Typography variant="body2" fontWeight="bold">
+                              Score:{" "}
+                              {selectedSubmission.totalMarksObtained ?? 0} /{" "}
+                              {selectedSubmission.totalMarks ?? 0}
+                            </Typography>
+                          </Stack>
+                        </Paper>
+                      )}
+                    </>
+                  )}
+
+                  {/* Questions and Answers */}
+                  <Divider sx={{ mb: 2 }} />
+
+                  <Typography variant="h6" fontWeight="bold" sx={{ mb: 2 }}>
+                    Questions and Evaluation
+                  </Typography>
+
+                  <Stack spacing={3}>
+                    {viewQuestions.map((item, index) => {
+                      const submittedAnswer =
+                        selectedSubmission?.answers?.find((answer) => {
+                          const questionId =
+                            answer.question?._id || answer.question;
+
+                          return String(questionId) === String(item._id);
+                        });
+
+                      const isMcq = item.questionType === "mcq";
+
+                      return (
+                        <Paper
+                          key={item._id}
+                          variant="outlined"
+                          sx={{ p: 2 }}
+                        >
+                          <Stack
+                            direction="row"
+                            justifyContent="space-between"
+                            alignItems="center"
+                            flexWrap="wrap"
+                            gap={1}
+                          >
+                            <Typography fontWeight="bold">
+                              {index + 1}. {item.question}
                             </Typography>
 
-                            <Typography variant="body2" sx={{ mt: 1 }}>
-                              Marks Obtained:{" "}
-                              <strong>
-                                {submittedAnswer.marksObtained ?? 0} /{" "}
-                                {submittedAnswer.maxMarks}
-                              </strong>
-                            </Typography>
-                          </Box>
-                        )}
+                            <Chip
+                              size="small"
+                              label={isMcq ? "MCQ" : "Text Question"}
+                            />
+                          </Stack>
 
-                        {!isMcq && (
-                          <Box>
-                            {submittedAnswer.evaluationStatus ===
-                            "evaluated" ? (
-                              <Box>
-                                <Chip
-                                  label="Evaluated"
-                                  color="success"
-                                  sx={{ mb: 1 }}
-                                />
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{ mt: 1, mb: 2 }}
+                          >
+                            Maximum Marks:{" "}
+                            {submittedAnswer?.maxMarks ??
+                              item.weightage ??
+                              "Not assigned"}
+                          </Typography>
 
-                                <Typography>
-                                  Marks Obtained:{" "}
-                                  <strong>
-                                    {submittedAnswer.marksObtained} /{" "}
-                                    {submittedAnswer.maxMarks}
-                                  </strong>
-                                </Typography>
-
-                                {submittedAnswer.evaluatedBy?.name && (
-                                  <Typography
-                                    variant="body2"
-                                    color="text.secondary"
-                                  >
-                                    Evaluated by:{" "}
-                                    {submittedAnswer.evaluatedBy.name}
-                                  </Typography>
-                                )}
-                              </Box>
-                            ) : (
-                              <Box>
-                                <Chip
-                                  label="Pending Evaluation"
-                                  color="warning"
-                                  sx={{ mb: 2 }}
-                                />
-
-                                <TextField
-                                  fullWidth
-                                  type="number"
-                                  label={`Enter marks (0 - ${submittedAnswer.maxMarks})`}
-                                  value={
-                                    marksInputs[submittedAnswer._id] ?? ""
-                                  }
-                                  onChange={(e) =>
-                                    setMarksInputs((previous) => ({
-                                      ...previous,
-                                      [submittedAnswer._id]: e.target.value,
-                                    }))
-                                  }
-                                  inputProps={{
-                                    min: 0,
-                                    max: submittedAnswer.maxMarks,
-                                    step: 0.5,
-                                  }}
-                                  sx={{ mb: 2 }}
-                                />
-
-                                <Button
-                                  variant="contained"
-                                  color="primary"
-                                  disabled={
-                                    savingAnswerId !== null ||
-                                    marksInputs[submittedAnswer._id] ===
-                                      undefined ||
-                                    marksInputs[submittedAnswer._id] === ""
-                                  }
-                                  onClick={() =>
-                                    handleEvaluateAnswer(submittedAnswer)
-                                  }
+                          {/* MCQ Options */}
+                          {isMcq && (
+                            <Stack spacing={0.5} sx={{ mb: 2 }}>
+                              {(item.options || []).map((option, optionIndex) => (
+                                <Typography
+                                  key={optionIndex}
+                                  variant="body2"
+                                  color="text.secondary"
                                 >
-                                  {savingAnswerId === submittedAnswer._id ? (
-                                    <CircularProgress
-                                      size={20}
-                                      color="inherit"
-                                    />
-                                  ) : (
-                                    "Save Evaluation"
-                                  )}
-                                </Button>
-                              </Box>
-                            )}
-                          </Box>
-                        )}
-                      </>
-                    )}
-                  </Paper>
-                );
-              })}
-            </Stack>
-          </>
-        )}
-      </>
-    )}
-  </DialogContent>
+                                  {String.fromCharCode(65 + optionIndex)}. {option}
+                                </Typography>
+                              ))}
+                            </Stack>
+                          )}
 
-  <DialogActions>
-    <Button
-      onClick={handleCloseQuestions}
-      disabled={questionsLoading || savingAnswerId !== null}
-    >
-      Close
-    </Button>
-  </DialogActions>
-</Dialog>
+                          {!selectedSubmission ? (
+                            <Alert severity="info">
+                              No submission selected.
+                            </Alert>
+                          ) : !submittedAnswer ? (
+                            <Alert severity="warning">
+                              The user has not submitted an answer to this question.
+                            </Alert>
+                          ) : (
+                            <>
+                              <Divider sx={{ my: 2 }} />
+
+                              <Typography fontWeight="bold" sx={{ mb: 1 }}>
+                                Student's Answer
+                              </Typography>
+
+                              <Paper
+                                variant="outlined"
+                                sx={{
+                                  p: 2,
+                                  backgroundColor: "action.hover",
+                                  mb: 2,
+                                }}
+                              >
+                                <Typography sx={{ whiteSpace: "pre-wrap" }}>
+                                  {submittedAnswer.answer}
+                                </Typography>
+                              </Paper>
+
+                              {/* MCQ Automatic Evaluation */}
+                              {isMcq && (
+                                <Box>
+                                  <Chip
+                                    label={
+                                      submittedAnswer.isCorrect
+                                        ? "Correct Answer"
+                                        : "Incorrect Answer"
+                                    }
+                                    color={
+                                      submittedAnswer.isCorrect
+                                        ? "success"
+                                        : "error"
+                                    }
+                                    sx={{ mb: 1 }}
+                                  />
+
+                                  <Typography variant="body2">
+                                    Correct Option:{" "}
+                                    <strong>
+                                      {submittedAnswer.question?.correctAnswer ||
+                                        "Not available"}
+                                    </strong>
+                                  </Typography>
+
+                                  <Typography variant="body2" sx={{ mt: 1 }}>
+                                    Marks Obtained:{" "}
+                                    <strong>
+                                      {submittedAnswer.marksObtained ?? 0} /{" "}
+                                      {submittedAnswer.maxMarks}
+                                    </strong>
+                                  </Typography>
+                                </Box>
+                              )}
+
+                              {!isMcq && (
+                                <Box>
+                                  {submittedAnswer.evaluationStatus ===
+                                  "evaluated" ? (
+                                    <Box>
+                                      <Chip
+                                        label="Evaluated"
+                                        color="success"
+                                        sx={{ mb: 1 }}
+                                      />
+
+                                      <Typography>
+                                        Marks Obtained:{" "}
+                                        <strong>
+                                          {submittedAnswer.marksObtained} /{" "}
+                                          {submittedAnswer.maxMarks}
+                                        </strong>
+                                      </Typography>
+
+                                      {submittedAnswer.evaluatedBy?.name && (
+                                        <Typography
+                                          variant="body2"
+                                          color="text.secondary"
+                                        >
+                                          Evaluated by:{" "}
+                                          {submittedAnswer.evaluatedBy.name}
+                                        </Typography>
+                                      )}
+                                    </Box>
+                                  ) : (
+                                    <Box>
+                                      <Chip
+                                        label="Pending Evaluation"
+                                        color="warning"
+                                        sx={{ mb: 2 }}
+                                      />
+
+                                      <TextField
+                                        fullWidth
+                                        type="number"
+                                        label={`Enter marks (0 - ${submittedAnswer.maxMarks})`}
+                                        value={
+                                          marksInputs[submittedAnswer._id] ?? ""
+                                        }
+                                        onChange={(e) =>
+                                          setMarksInputs((previous) => ({
+                                            ...previous,
+                                            [submittedAnswer._id]: e.target.value,
+                                          }))
+                                        }
+                                        inputProps={{
+                                          min: 0,
+                                          max: submittedAnswer.maxMarks,
+                                          step: 0.5,
+                                        }}
+                                        sx={{ mb: 2 }}
+                                      />
+
+                                      <Button
+                                        variant="contained"
+                                        color="primary"
+                                        disabled={
+                                          savingAnswerId !== null ||
+                                          marksInputs[submittedAnswer._id] ===
+                                            undefined ||
+                                          marksInputs[submittedAnswer._id] === ""
+                                        }
+                                        onClick={() =>
+                                          handleEvaluateAnswer(submittedAnswer)
+                                        }
+                                      >
+                                        {savingAnswerId === submittedAnswer._id ? (
+                                          <CircularProgress
+                                            size={20}
+                                            color="inherit"
+                                          />
+                                        ) : (
+                                          "Save Evaluation"
+                                        )}
+                                      </Button>
+                                    </Box>
+                                  )}
+                                </Box>
+                              )}
+                            </>
+                          )}
+                        </Paper>
+                      );
+                    })}
+                  </Stack>
+                </>
+              )}
+            </>
+          )}
+        </DialogContent>
+
+        <DialogActions>
+          <Button
+            onClick={handleCloseQuestions}
+            disabled={questionsLoading || savingAnswerId !== null}
+          >
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 }

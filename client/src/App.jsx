@@ -11,9 +11,12 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/AdminRoute";
 import ResetPassword from "./pages/ResetPassword";
+import SocketConnection from "./components/SocketConnection";
+
 function App() {
   return (
     <BrowserRouter>
+    <SocketConnection />
       <Routes>
         <Route path="/" element={<Navigate to="/signup" />} />
         <Route path="/signup" element={<Signup />} />

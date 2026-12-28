@@ -11,7 +11,7 @@ export async function connectDB() {
       { $set: { isEmailVerified: true } }
     );
 
-    console.log("MOongoDB conected");
+    console.log("MongoDB conected");
   } catch (err) {
     console.error("error", err.message);
     process.exit(1);

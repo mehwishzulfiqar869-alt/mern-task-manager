@@ -38,11 +38,84 @@ import {
   DialogActions,
   TextField,
   Divider,
+  Badge,
+  IconButton,
+  Menu,
+  ListItemText,
+  Tooltip
 } from "@mui/material";
+import NotificationsIcon from "@mui/icons-material/Notifications";
+
+import {
+  useGetNotificationsQuery,
+  useMarkNotificationAsReadMutation,
+} from "../app/assessmentApi";
+
+import socket from "../socket";
 
 function AdminDashboard() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+
+
+  const [notificationAnchor, setNotificationAnchor] = useState(null);
+  const [selectedEvaluationAttemptId, setSelectedEvaluationAttemptId] =
+  useState("");
+
+const { data: notificationData } = useGetNotificationsQuery();
+
+const [markNotificationAsRead] =
+  useMarkNotificationAsReadMutation();
+
+const notifications = notificationData?.notifications || [];
+
+const unreadCount = notifications.filter(
+  (notification) => !notification.isRead
+).length;
+
+const handleNotificationClick = async (notification) => {
+  try {
+   
+    if (!notification.isRead) {
+      await markNotificationAsRead(notification._id).unwrap();
+    }
+
+    setNotificationAnchor(null);
+
+    // Preload submissions and selected student's answers
+    await Promise.all([
+      dispatch(
+        assessmentApi.endpoints.getAttemptsForEvaluation.initiate()
+      ).unwrap(),
+
+      dispatch(
+        assessmentApi.endpoints.getAttemptForEvaluation.initiate(
+          notification.relatedAttempt
+        )
+      ).unwrap(),
+    ]);
+
+    setSelectedEvaluationAttemptId(notification.relatedAttempt);
+
+    setOpenEvaluationDialog(true);
+  } catch (error) {
+    console.error("Failed to open assessment evaluation:", error);
+  }
+};
+
+useEffect(() => {
+  const handleNewNotification = () => {
+    dispatch(
+      assessmentApi.util.invalidateTags(["Notification"])
+    );
+  };
+
+  socket.on("newNotification", handleNewNotification);
+
+  return () => {
+    socket.off("newNotification", handleNewNotification);
+  };
+}, [dispatch]);
 
   const [users, setUsers] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -56,6 +129,7 @@ function AdminDashboard() {
   const [tasksError, setTasksError] = useState("");
   const [actionError, setActionError] = useState("");
   const [success, setSuccess] = useState("");
+
 
   const [updatingUserId, setUpdatingUserId] = useState(null);
   const [updatingTaskId, setUpdatingTaskId] = useState(null);
@@ -428,6 +502,49 @@ function AdminDashboard() {
             Analytics
           </Button>
 
+          <Tooltip title="Notifications">
+  <IconButton
+    color="inherit"
+    onClick={(event) => setNotificationAnchor(event.currentTarget)}
+    sx={{ mr: 1 }}
+  >
+    <Badge badgeContent={unreadCount} color="error">
+      <NotificationsIcon />
+    </Badge>
+  </IconButton>
+</Tooltip>
+
+<Menu
+  anchorEl={notificationAnchor}
+  open={Boolean(notificationAnchor)}
+  onClose={() => setNotificationAnchor(null)}
+  PaperProps={{ sx: { width: 360, maxHeight: 420 } }}
+>
+  {notifications.length === 0 ? (
+    <MenuItem disabled>
+      <ListItemText primary="No notifications" />
+    </MenuItem>
+  ) : (
+    notifications.map((notification) => (
+      <MenuItem
+        key={notification._id}
+        onClick={() => handleNotificationClick(notification)}
+        sx={{
+          whiteSpace: "normal",
+          backgroundColor: notification.isRead
+            ? "inherit"
+            : "action.hover",
+        }}
+      >
+        <ListItemText
+          primary={notification.title}
+          secondary={notification.message}
+        />
+      </MenuItem>
+    ))
+  )}
+</Menu>
+
           <Button color="inherit" onClick={handleLogout}>
             Logout
           </Button>
@@ -498,7 +615,7 @@ function AdminDashboard() {
                 <DialogTitle>Create Assessment</DialogTitle>
 
                 <DialogContent>
-                  <CreateAssessment />
+                  <CreateAssessment  onCreated={() => setOpenAssessmentDialog(false)}/>
                 </DialogContent>
               </Dialog>
 
@@ -572,7 +689,6 @@ function AdminDashboard() {
           </Alert>
         )}
 
-        {/* User Management */}
         <Box sx={{ mb: 5 }}>
           <Typography variant="h5" fontWeight="bold" sx={{ mb: 2 }}>
             User Management
@@ -855,7 +971,7 @@ function AdminDashboard() {
         onAdded={handleUserAdded}
       />
 
-      {/* NEW: Assessment Evaluation Dialog */}
+
       <Dialog
         open={openEvaluationDialog}
         onClose={() => setOpenEvaluationDialog(false)}
@@ -865,7 +981,9 @@ function AdminDashboard() {
         <DialogTitle>Assessment Evaluation</DialogTitle>
 
         <DialogContent dividers>
-          <AdminAssessmentEvaluation />
+          <AdminAssessmentEvaluation 
+           key={selectedEvaluationAttemptId}
+           initialAttemptId={selectedEvaluationAttemptId}/>
         </DialogContent>
 
         <DialogActions>
@@ -875,7 +993,7 @@ function AdminDashboard() {
         </DialogActions>
       </Dialog>
 
-      {/* Approve Task Dialog */}
+      
       <Dialog
         open={approveDialogOpen}
         onClose={closeApproveDialog}

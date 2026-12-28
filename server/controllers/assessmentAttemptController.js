@@ -7,6 +7,8 @@ import AssessmentQuestion from "../models/AssessmentQuestion.js";
 import fs from "fs/promises";
 import path from "path";
 import { uploadFolder } from "../middleware/uploadMiddleware.js";
+import User from "../models/User.js";
+import Notification from "../models/Notification.js"; 
 
 const removeFile = async (filename) => {
   if (filename) await fs.unlink(path.join(uploadFolder, path.basename(filename))).catch(() => {});
@@ -55,7 +57,6 @@ export const downloadAttemptSubmission = async (req, res) => {
   }
 };
 
-// Return attempt with separately stored answers
 const publicAttempt = async (attempt) => {
   const answers = await AssessmentAnswer.find({
     attempt: attempt._id,
@@ -76,11 +77,46 @@ const publicAttempt = async (attempt) => {
   };
 };
 
-// Check server-side deadline
 const hasExpired = (attempt) =>
   Date.now() >= new Date(attempt.deadlineAt).getTime();
 
-// Finalize attempt and automatically grade MCQs
+
+const notifyAdmins = async (attempt, io) => {
+  try {
+    const [student, admins] = await Promise.all([
+      User.findById(attempt.user).select("name"),
+      User.find({ role: "admin" }).select("_id"),
+    ]);
+
+    if (!student || !admins.length) return;
+
+    const assessmentTitle = attempt.assessment.title;
+
+    const notifications = await Notification.insertMany(
+      admins.map((admin) => ({
+        recipient: admin._id,
+        sender: attempt.user,
+        type: "assessment-submitted",
+        title: "New Assessment Submission",
+        message: `${student.name} submitted "${assessmentTitle}".`,
+        relatedAssessment: attempt.assessment._id,
+        relatedAttempt: attempt._id,
+      }))
+    );
+
+    io.to("admins").emit("newNotification", {
+      type: "assessment-submitted",
+    });
+
+    console.log(
+      `${notifications.length} admin notification(s) created.`
+    );
+  } catch (error) {
+    console.error("Notification creation failed:", error.message);
+  }
+};
+
+
 const finalize = async (attempt, questions, expired = false) => {
   const answers = await AssessmentAnswer.find({
     attempt: attempt._id,
@@ -137,13 +173,23 @@ const finalize = async (attempt, questions, expired = false) => {
 };
 
 
-// USER: Get published assessments
-export const listPublishedAssessments = async (_req, res) => {
+
+export const listPublishedAssessments = async (req, res) => {
   try {
     const assessments = await Assessment.find({
       status: "published",
+      $or: [
+        { assignmentType: "all" },
+        { assignmentType: { $exists: false } },
+        {
+          assignmentType: "selected",
+          assignedUsers: req.user.id,
+        },
+      ],
     })
-      .select("title instructions duration maxAttempts totalMarks assessmentFile.originalName createdAt")
+      .select(
+        "title instructions duration maxAttempts totalMarks assessmentFile.originalName createdAt"
+      )
       .sort({ createdAt: -1 });
 
     return res.json({ assessments });
@@ -155,17 +201,26 @@ export const listPublishedAssessments = async (_req, res) => {
 };
 
 
-// USER: Start or resume assessment attempt
+
+
 export const startAssessmentAttempt = async (req, res) => {
   try {
     const assessment = await Assessment.findOne({
       _id: req.params.assessmentId,
       status: "published",
+      $or: [
+        { assignmentType: "all" },
+        { assignmentType: { $exists: false } },
+        {
+          assignmentType: "selected",
+          assignedUsers: req.user.id,
+        },
+      ],
     });
 
     if (!assessment) {
       return res.status(404).json({
-        message: "Published assessment not found.",
+        message: "Assessment not found or you are not assigned to it.",
       });
     }
 
@@ -174,7 +229,9 @@ export const startAssessmentAttempt = async (req, res) => {
       user: req.user.id,
     }).sort({ attemptNumber: -1 });
 
-    const active = previous.find((attempt) => attempt.status === "in-progress");
+    const active = previous.find(
+      (attempt) => attempt.status === "in-progress"
+    );
 
     if (active) {
       if (hasExpired(active)) {
@@ -183,11 +240,13 @@ export const startAssessmentAttempt = async (req, res) => {
         }).sort({ order: 1 });
 
         await finalize(active, questions, true);
+
+        await active.populate("assessment");
+
+        await notifyAdmins(active, req.app.get("io"));
+
       } else {
-        return res.json({
-          attempt: await publicAttempt(active),
-          resumed: true,
-        });
+        return res.json({attempt: await publicAttempt(active),resumed: true, });
       }
     }
 
@@ -222,14 +281,16 @@ export const startAssessmentAttempt = async (req, res) => {
       deadlineAt,
     });
 
-    if (questions.length) await AssessmentAnswer.insertMany(
-      questions.map((question) => ({
-        attempt: attempt._id,
-        question: question._id,
-        maxMarks: question.weightage,
-        answer: "",
-      }))
-    );
+    if (questions.length) {
+      await AssessmentAnswer.insertMany(
+        questions.map((question) => ({
+          attempt: attempt._id,
+          question: question._id,
+          maxMarks: question.weightage,
+          answer: "",
+        }))
+      );
+    }
 
     return res.status(201).json({
       attempt: await publicAttempt(attempt),
@@ -243,7 +304,6 @@ export const startAssessmentAttempt = async (req, res) => {
 };
 
 
-// USER: Get attempt questions
 export const getAttemptQuestions = async (req, res) => {
   try {
     const attempt = await AssessmentAttempt.findOne({
@@ -308,14 +368,15 @@ export const saveAttemptAnswer = async (req, res) => {
       assessment: attempt.assessment._id,
     }).sort({ order: 1 });
 
-    if (hasExpired(attempt)) {
-      await finalize(attempt, questions, true);
+   if (hasExpired(attempt)) {
+  await finalize(attempt, questions, true);
 
-      return res.status(400).json({
-        message: "Time is up. Your answers have been submitted.",
-      });
-    }
+  await notifyAdmins(attempt, req.app.get("io"));
 
+  return res.status(400).json({
+    message: "Time is up. Your answers have been submitted.",
+  });
+}
     const question = questions.find(
       (item) => item._id.toString() === req.body.questionId
     );
@@ -367,7 +428,6 @@ export const saveAttemptAnswer = async (req, res) => {
 };
 
 
-// USER: Submit assessment attempt
 export const submitAssessmentAttempt = async (req, res) => {
   try {
     const attempt = await AssessmentAttempt.findOne({
@@ -382,22 +442,37 @@ export const submitAssessmentAttempt = async (req, res) => {
     }
 
     if (attempt.status === "in-progress") {
-      if (hasExpired(attempt)) {
-        const questions = await AssessmentQuestion.find({ assessment: attempt.assessment._id }).sort({ order: 1 });
-        await finalize(attempt, questions, true);
-        return res.status(400).json({ message: "The deadline has passed. This attempt can no longer be submitted." });
-      }
-      if (attempt.assessment.assessmentFile?.filename && !attempt.submissionFile?.filename) {
-        return res.status(400).json({ message: "Upload your completed assessment file before submitting." });
-      }
       const questions = await AssessmentQuestion.find({
         assessment: attempt.assessment._id,
       }).sort({ order: 1 });
 
-      await finalize(
+      if (hasExpired(attempt)) {
+        await finalize(attempt, questions, true);
+
+        await notifyAdmins(
+          attempt,
+          req.app.get("io")
+        );
+
+        return res.status(400).json({
+          message: "The deadline has passed. This attempt can no longer be submitted.",
+        });
+      }
+
+      if (
+        attempt.assessment.assessmentFile?.filename &&
+        !attempt.submissionFile?.filename
+      ) {
+        return res.status(400).json({
+          message: "Upload your completed assessment file before submitting.",
+        });
+      }
+
+      await finalize(attempt, questions, false);
+
+      await notifyAdmins(
         attempt,
-        questions,
-        false
+        req.app.get("io")
       );
     }
 

@@ -12,22 +12,7 @@ import {
   useGetAttemptQuery,
   useSaveAttemptAnswerMutation,
   useSubmitAssessmentAttemptMutation,
-  useUploadAttemptSubmissionMutation,
 } from "../app/assessmentApi";
-
-const downloadFile = async (url, fallbackName) => {
-  const headers = {};
-  const token = localStorage.getItem("token");
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(`http://localhost:5000/api${url}`, { headers });
-  if (!response.ok) throw new Error("Could not download the file.");
-  const blob = await response.blob();
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = fallbackName;
-  link.click();
-  URL.revokeObjectURL(link.href);
-};
 
 const errorText = (error, fallback) =>
   error?.data?.message || fallback;
@@ -49,9 +34,6 @@ function StudentAssessments() {
 
   const [submitAttempt, submitState] =
     useSubmitAssessmentAttemptMutation();
-  const [uploadSubmission, uploadSubmissionState] = useUploadAttemptSubmissionMutation();
-  const [selectedSubmission, setSelectedSubmission] = useState(null);
-
 
   const [attemptId, setAttemptId] = useState("");
 
@@ -317,18 +299,6 @@ const submit = useCallback(async () => {
   refetch,
 ]);
 
-  const uploadCompletedFile = async () => {
-    if (!selectedSubmission || !attempt) return;
-    try {
-      await uploadSubmission({ attemptId: attempt._id, file: selectedSubmission }).unwrap();
-      setSelectedSubmission(null);
-      setPageError("");
-      await refetch();
-    } catch (error) { setPageError(errorText(error, "Could not upload the completed file.")); }
-  };
-
-
-
   useEffect(() => {
     submitRef.current = submit;
   }, [submit]);
@@ -400,7 +370,6 @@ const submit = useCallback(async () => {
             <Typography color="text.secondary">
               {attemptData.assessment.instructions}
             </Typography>
-          {attemptData.assessment.fileName && <Button size="small" sx={{ mt: 1 }} onClick={() => downloadFile(`/assessments/${attemptData.assessment._id}/file`, attemptData.assessment.fileName).catch((error) => setPageError(error.message))}>Download assessment file</Button>}
           </Box>
 
           <Chip
@@ -414,20 +383,6 @@ const submit = useCallback(async () => {
             {pageError}
           </Alert>
         )}
-
-        <Alert severity="info" sx={{ mt: 2 }}>
-          Download the assessment document, then upload your completed PDF or DOCX before submitting. The timer ends at the server deadline shown above.
-        </Alert>
-        <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }} sx={{ mt: 2 }}>
-          <Button component="label" variant="outlined" disabled={secondsLeft === 0 || uploadSubmissionState.isLoading}>
-            {selectedSubmission?.name || "Choose completed PDF or DOCX"}
-            <input hidden type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setSelectedSubmission(e.target.files?.[0] || null)} />
-          </Button>
-          <Button variant="contained" disabled={!selectedSubmission || secondsLeft === 0 || uploadSubmissionState.isLoading} onClick={uploadCompletedFile}>
-            {uploadSubmissionState.isLoading ? "Uploading…" : "Upload / replace submission"}
-          </Button>
-          {attempt.submissionFile?.originalName && <Typography variant="body2">Uploaded: {attempt.submissionFile.originalName}</Typography>}
-        </Stack>
 
         <Box sx={{ mt: 3, mb: 2 }}>
           <LinearProgress
@@ -444,12 +399,12 @@ const submit = useCallback(async () => {
             color="text.secondary"
             sx={{ mt: 1 }}
           >
-            {questions.length ? `Question ${currentIndex + 1} of ${questions.length}` : "Complete the downloaded assessment document"}
-            {questions.length > 0 && ` · ${saveState}`}
+            {`Question ${currentIndex + 1} of ${questions.length}`}
+            {` · ${saveState}`}
           </Typography>
         </Box>
 
-        {currentQuestion && (
+        {currentQuestion ? (
           <Card variant="outlined">
             <CardContent>
               <Typography variant="h6" sx={{ mb: 1 }}>
@@ -500,6 +455,10 @@ const submit = useCallback(async () => {
               )}
             </CardContent>
           </Card>
+        ) : (
+          <Alert severity="warning">
+            No questions are available in this assessment.
+          </Alert>
         )}
 
         <Stack
@@ -537,8 +496,7 @@ const submit = useCallback(async () => {
       </Paper>
     );
   }
-
-  // Student assessment dashboard
+//Student 
   return (
     <Paper sx={{ p: 3, mb: 3 }}>
       <Typography
@@ -611,10 +569,6 @@ const submit = useCallback(async () => {
                           {assessment.instructions}
                         </Typography>
                       )}
-                      {assessment.assessmentFile?.originalName && <Button size="small" sx={{ mt: 1 }} 
-                      onClick={() => downloadFile(`/assessments/${assessment._id}/file`,
-                       assessment.assessmentFile.originalName || `${assessment.title}.pdf`).catch((error) => setPageError(error.message))}>Download assessment file</Button>}
-
                       {previous.filter((item) =>item.status !== "in-progress").map((item) => (
                           <Button
                             key={item._id}

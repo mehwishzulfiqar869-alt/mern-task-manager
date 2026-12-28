@@ -21,12 +21,16 @@ const assessmentSchema = new mongoose.Schema(
       required: true,
       min: 1,
     },
+
     maxAttempts: {
-    type: Number,
-    required: true,
-    default: 1,
-    min: 1,
-    validate: { validator: Number.isInteger, message: "Maximum attempts must be a whole number." },
+      type: Number,
+      required: true,
+      default: 1,
+      min: 1,
+      validate: {
+        validator: Number.isInteger,
+        message: "Maximum attempts must be a whole number.",
+      },
     },
 
     totalMarks: {
@@ -46,6 +50,20 @@ const assessmentSchema = new mongoose.Schema(
       enum: ["draft", "published", "closed"],
       default: "draft",
     },
+
+    assignmentType: {
+      type: String,
+      enum: ["all", "selected"],
+      default: "all",
+    },
+
+    assignedUsers: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
+
     assessmentFile: {
       originalName: { type: String, default: "" },
       filename: { type: String, default: "" },

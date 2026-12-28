@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState , } from "react";
 import {
   Alert,
   Box,
@@ -30,8 +30,11 @@ const downloadSubmission = async (attemptId, fileName) => {
   const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = fileName; link.click(); URL.revokeObjectURL(link.href);
 };
 
-const AdminAssessmentEvaluation = () => {
-  const [selectedAttemptId, setSelectedAttemptId] = useState("");
+const AdminAssessmentEvaluation = ({ initialAttemptId = "" }) => {
+  const [selectedAttemptId, setSelectedAttemptId] = useState(initialAttemptId);
+
+   
+
   const [marks, setMarks] = useState({});
   const [success, setSuccess] = useState("");
   const [pageError, setPageError] = useState("");
@@ -117,7 +120,7 @@ const AdminAssessmentEvaluation = () => {
     }
   };
 
-  // Loading submissions
+
   if (attemptsLoading) {
     return (
       <Box
@@ -133,7 +136,6 @@ const AdminAssessmentEvaluation = () => {
     );
   }
 
-  // Submission loading error
   if (attemptsError) {
     return (
       <Alert severity="error">
@@ -374,7 +376,8 @@ const AdminAssessmentEvaluation = () => {
               {reviewData?.attempt?.submissionFile && reviewData.attempt.status !== "evaluated" && <Stack spacing={2} sx={{ mb: 2 }}>
                 <TextField type="number" label="Final marks" value={finalMarks} onChange={(e) => setFinalMarks(e.target.value)} inputProps={{ min: 0, max: reviewData.attempt.totalMarks, step: 0.5 }} helperText={`Out of ${reviewData.attempt.totalMarks}`} />
                 <TextField label="Feedback" multiline minRows={3} value={feedback} onChange={(e) => setFeedback(e.target.value)} />
-                <Button variant="contained" disabled={savingFile || finalMarks === ""} onClick={async () => { try { await evaluateFileAttempt({ attemptId: selectedAttemptId, marksObtained: Number(finalMarks), feedback }).unwrap(); setSuccess("Assessment evaluated successfully."); setPageError(""); await refetchAttempts(); } catch (error) { setPageError(error?.data?.message || "Could not save evaluation."); } }}>{savingFile ? "Saving…" : "Mark evaluated"}</Button>
+                <Button variant="contained" disabled={savingFile || finalMarks === ""} onClick={async () => { try { await evaluateFileAttempt({ attemptId: selectedAttemptId, marksObtained: Number(finalMarks), feedback }).unwrap(); setSuccess("Assessment evaluated successfully."); setPageError(""); await refetchAttempts(); } 
+                catch (error) { setPageError(error?.data?.message || "Could not save evaluation."); } }}>{savingFile ? "Saving…" : "Mark evaluated"}</Button>
               </Stack>}
 
               {success && (

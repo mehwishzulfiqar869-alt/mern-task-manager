@@ -82,7 +82,6 @@ const handleNotificationClick = async (notification) => {
 
     setNotificationAnchor(null);
 
-    // Preload submissions and selected student's answers
     await Promise.all([
       dispatch(
         assessmentApi.endpoints.getAttemptsForEvaluation.initiate()
@@ -543,6 +542,20 @@ useEffect(() => {
       </MenuItem>
     ))
   )}
+
+    <Divider />
+
+  <MenuItem
+    onClick={() => {
+      setNotificationAnchor(null);
+      navigate("/admin/notifications");
+    }}
+    sx={{ justifyContent: "center" }}
+  >
+    <Typography color="primary" fontWeight="bold">
+      View All Notifications
+    </Typography>
+  </MenuItem>
 </Menu>
 
           <Button color="inherit" onClick={handleLogout}>
